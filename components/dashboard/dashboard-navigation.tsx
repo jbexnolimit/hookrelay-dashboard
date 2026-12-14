@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -19,6 +19,8 @@ import {
   Radio,
   Webhook,
   Zap,
+  LogOut,
+  LoaderCircle,
 } from "lucide-react";
 
 const navigation = [
@@ -28,6 +30,54 @@ const navigation = [
   { label: "Endpoints", href: "/endpoints", icon: Webhook },
   { label: "Analytics", href: "/analytics", icon: Zap },
 ];
+
+
+function LogoutButton({ onLoggedOut }: { onLoggedOut?: () => void }) {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function logout() {
+    setLoading(true);
+    setError(false);
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      if (!response.ok) {
+        setError(true);
+        return;
+      }
+      onLoggedOut?.();
+      router.replace("/login");
+      router.refresh();
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="px-4 py-3">
+      <Button
+        type="button"
+        variant="ghost"
+        className="w-full justify-start gap-3"
+        onClick={logout}
+        disabled={loading}
+      >
+        {loading
+          ? <LoaderCircle className="size-4 animate-spin" />
+          : <LogOut className="size-4" />}
+        {loading ? "Signing out…" : "Sign out"}
+      </Button>
+      {error && (
+        <p role="alert" className="px-3 pt-2 text-xs text-destructive">
+          Unable to sign out. Please try again.
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function DashboardNavigation() {
   const pathname = usePathname();
@@ -62,6 +112,9 @@ export function DashboardNavigation() {
           );
         })}
       </nav>
+      <div className="mt-4 border-t border-border/60 pt-2">
+        <LogoutButton />
+      </div>
     </div>
   );
 }
@@ -124,6 +177,9 @@ export function MobileDashboardDrawer() {
                 );
               })}
             </nav>
+            <div className="mt-4 border-t border-border/60 pt-2">
+              <LogoutButton onLoggedOut={() => setOpen(false)} />
+            </div>
           </div>
         </SheetContent>
       </Sheet>
