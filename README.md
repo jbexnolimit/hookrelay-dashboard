@@ -83,6 +83,7 @@ development server. Adjust it to match your backend configuration.
 | Variable | Required | Description |
 | --- | --- | --- |
 | `HOOKRELAY_API_URL` | Yes for backend requests | Base URL of the HookRelay API, without a specific endpoint path |
+| `GATEKEEPER_API_URL` | Yes for sign-in and token refresh | Base URL of the Gatekeeper authentication API, without a specific endpoint path |
 
 Do not commit `.env.local` or any file containing credentials. The repository
 ignores local environment files.
