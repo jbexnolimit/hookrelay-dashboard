@@ -209,3 +209,42 @@ README.md
 
 Add the license and usage terms appropriate for this repository before
 redistributing it.
+
+## Platform administration and client workspaces
+
+The `/platform` page provides the client-management interface for users granted the
+Gatekeeper `hookrelay.platform_admin` permission. The API remains the authorization
+boundary; seeing the navigation link does not grant platform access.
+
+Platform administrators can create and activate/deactivate clients, manage
+client-scoped memberships, and issue or revoke integration credentials. Membership
+creation expects the UUID of an existing Gatekeeper user; it does not register users
+in Gatekeeper. Workspace roles are `admin`, `operator`, and `viewer`.
+
+The workspace selector uses the authenticated user's active memberships from
+`GET /api/clients/me/`. For tenant-scoped requests, the dashboard proxy forwards a
+validated `X-HookRelay-Client` UUID. HookRelay must validate that membership on the
+server for every request; this header is a workspace selector, not proof of access.
+Switching workspaces clears the React Query cache.
+
+Integration credential plaintext is returned only at creation time. Copy it directly
+to a trusted secret manager. Do not commit it, store it in browser local storage, or
+expect to retrieve it from the credential list. Revocation disables the credential.
+
+### Platform setup and validation
+
+1. Apply the Gatekeeper and HookRelay migrations only after reviewing the target
+   databases and obtaining explicit approval for each database operation.
+2. Grant an existing active Gatekeeper user platform access using the
+   `hookrelay_platform_admin` CLI documented in the Gatekeeper repository.
+3. Sign in to the dashboard and open `/platform`.
+4. Validate the UI with an authorized account and verify that a non-platform account
+   receives a denied API response.
+
+Static frontend checks:
+
+```bash
+npx tsc --noEmit
+npx eslint app/platform/page.tsx components/dashboard/dashboard-navigation.tsx
+git diff --check
+```

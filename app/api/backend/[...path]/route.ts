@@ -3,6 +3,7 @@ import {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
   clearTokenCookies,
+  isSameOrigin,
   refreshTokens,
   setTokenCookies,
   type GatekeeperTokens,
@@ -22,17 +23,6 @@ function unauthorized(clear = false) {
   return response;
 }
 
-function originIsValid(request: NextRequest): boolean {
-  const origin = request.headers.get("origin");
-  if (!origin) return false;
-
-  try {
-    return new URL(origin).origin === new URL(request.url).origin;
-  } catch {
-    return false;
-  }
-}
-
 async function sendToBackend(
   request: NextRequest,
   targetUrl: URL,
@@ -46,6 +36,15 @@ async function sendToBackend(
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
+
+  const selectedClient = request.headers.get("x-hookrelay-client");
+  if (
+    selectedClient &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(selectedClient)
+  ) {
+    headers.set("X-HookRelay-Client", selectedClient);
+  }
+
   headers.set("Authorization", `Bearer ${accessToken}`);
 
   return fetch(targetUrl, {
@@ -66,7 +65,7 @@ async function proxyRequest(
     return NextResponse.json({ error: "Backend service unavailable." }, { status: 503 });
   }
 
-  if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && !originIsValid(request)) {
+  if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && !isSameOrigin(request)) {
     return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   }
 

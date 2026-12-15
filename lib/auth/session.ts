@@ -25,10 +25,31 @@ export function gatekeeperUrl(path: string): string {
 
 export function isSameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
-  if (!origin) return false;
+  const host = request.headers.get("host");
+
+  if (!origin || !host) return false;
 
   try {
-    return new URL(origin).origin === new URL(request.url).origin;
+    const parsedOrigin = new URL(origin);
+    if (!["http:", "https:"].includes(parsedOrigin.protocol)) return false;
+
+    // Next.js may expose an internal request URL behind a proxy.
+    // Validate against the incoming Host and externally forwarded scheme.
+    const forwardedProto = request.headers
+      .get("x-forwarded-proto")
+      ?.split(",")[0]
+      ?.trim()
+      .toLowerCase();
+
+    const requestProtocol = new URL(request.url).protocol;
+    const expectedProtocol = forwardedProto
+      ? `${forwardedProto}:`
+      : requestProtocol;
+
+    return (
+      parsedOrigin.host.toLowerCase() === host.toLowerCase() &&
+      parsedOrigin.protocol === expectedProtocol
+    );
   } catch {
     return false;
   }

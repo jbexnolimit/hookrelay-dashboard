@@ -4,6 +4,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { useClientContext } from "@/components/providers/client-provider";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Sheet,
   SheetContent,
@@ -21,6 +29,7 @@ import {
   Zap,
   LogOut,
   LoaderCircle,
+  ShieldCheck,
 } from "lucide-react";
 
 const navigation = [
@@ -29,8 +38,64 @@ const navigation = [
   { label: "Events", href: "/events", icon: Radio },
   { label: "Endpoints", href: "/endpoints", icon: Webhook },
   { label: "Analytics", href: "/analytics", icon: Zap },
+  { label: "Platform", href: "/platform", icon: ShieldCheck },
 ];
 
+
+function WorkspaceSelector() {
+  const {
+    memberships,
+    selectedClientId,
+    loading,
+    error,
+    selectClient,
+    reloadMemberships,
+  } = useClientContext();
+
+  return (
+    <div className="space-y-2 px-3 pb-4">
+      <label className="block text-xs font-medium text-muted-foreground">
+        Active workspace
+      </label>
+      <Select
+        value={selectedClientId ?? ""}
+        onValueChange={(value) => {
+          if (typeof value === "string" && value) selectClient(value);
+        }}
+        disabled={loading || memberships.length === 0}
+      >
+        <SelectTrigger className="w-full" aria-label="Active workspace">
+          <SelectValue placeholder={loading ? "Loading workspaces…" : "Select workspace"} />
+        </SelectTrigger>
+        <SelectContent>
+          {memberships.map((membership) => (
+            <SelectItem key={membership.client_id} value={membership.client_id}>
+              {membership.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {!loading && memberships.length === 0 && (
+        <p className="text-xs text-muted-foreground">
+          No active client workspaces are assigned to your account.
+        </p>
+      )}
+      {error && (
+        <div className="space-y-2">
+          <p role="alert" className="text-xs text-destructive">{error}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void reloadMemberships()}
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function LogoutButton({ onLoggedOut }: { onLoggedOut?: () => void }) {
   const router = useRouter();
@@ -89,6 +154,8 @@ export function DashboardNavigation() {
           Workspace
         </p>
       </div>
+
+      <WorkspaceSelector />
 
       <nav className="space-y-1">
         {navigation.map((item) => {
@@ -153,6 +220,8 @@ export function MobileDashboardDrawer() {
             <p className="mb-3 px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Workspace
             </p>
+
+            <WorkspaceSelector />
 
             <nav aria-label="Mobile dashboard navigation" className="space-y-1">
               {navigation.map((item) => {
