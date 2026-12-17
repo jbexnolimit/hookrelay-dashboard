@@ -241,10 +241,25 @@ expect to retrieve it from the credential list. Revocation disables the credenti
 4. Validate the UI with an authorized account and verify that a non-platform account
    receives a denied API response.
 
+### Platform health monitoring
+
+The `/platform` page includes an operational health panel backed by
+`GET /api/platform/health/`. It summarizes workspace activity, delivery
+outcomes, recent event and delivery creation, queue and outbox backlog, and
+available attempt-latency metrics. Workspace results are paginated.
+
+The panel requires the Gatekeeper `hookrelay.platform_admin` permission.
+A selected workspace and its `X-HookRelay-Client` header do not grant
+platform-wide access. Keep validating that ordinary workspace users receive
+a denied response from platform endpoints.
+
+Worker status and Kafka consumer lag may display as unknown because those
+telemetry sources are not instrumented yet; do not treat unknown as healthy.
+
 Static frontend checks:
 
 ```bash
 npx tsc --noEmit
-npx eslint app/platform/page.tsx components/dashboard/dashboard-navigation.tsx
+npx eslint app/platform/page.tsx components/platform/platform-health-panel.tsx components/dashboard/dashboard-navigation.tsx
 git diff --check
 ```

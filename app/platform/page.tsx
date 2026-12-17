@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api/client";
+import { PlatformHealthPanel } from "@/components/platform/platform-health-panel";
 
 type Client = {
   id: string;
@@ -413,6 +414,8 @@ export default function PlatformPage() {
                 {notice}
               </div>
             )}
+
+            <PlatformHealthPanel />
 
             <div className="grid gap-4 md:grid-cols-3">
               <Card>
