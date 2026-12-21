@@ -43,6 +43,7 @@ const navigation = [
   { label: "Team", href: "/team", icon: Users },
   { label: "Credentials", href: "/credentials", icon: KeyRound },
   { label: "Platform", href: "/platform", icon: ShieldCheck },
+  { label: "Control Room", href: "/control-room", icon: Activity },
 ];
 
 
@@ -165,7 +166,7 @@ export function DashboardNavigation() {
     selectedMembership.membership_id > 0 &&
     selectedMembership.role === "admin";
   const visibleNavigation = navigation.filter((item) => {
-    if (item.href === "/platform") return platformAdmin;
+    if (item.href === "/platform" || item.href === "/control-room") return platformAdmin;
     if (item.href === "/team") return isWorkspaceAdmin;
     if (item.href === "/credentials") return platformAdmin || isWorkspaceAdmin;
     return true;
@@ -223,7 +224,7 @@ export function MobileDashboardDrawer() {
     selectedMembership.membership_id > 0 &&
     selectedMembership.role === "admin";
   const visibleNavigation = navigation.filter((item) => {
-    if (item.href === "/platform") return platformAdmin;
+    if (item.href === "/platform" || item.href === "/control-room") return platformAdmin;
     if (item.href === "/team") return isWorkspaceAdmin;
     if (item.href === "/credentials") return platformAdmin || isWorkspaceAdmin;
     return true;
