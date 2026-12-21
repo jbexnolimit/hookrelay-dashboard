@@ -1,4 +1,5 @@
 "use client";
+import { useClientContext } from "@/components/providers/client-provider";
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -111,20 +112,24 @@ function LoadingCard() {
 type ActivityRange = 7 | 14 | 30;
 
 export function AnalyticsPage() {
+  const { selectedClientId, loading: workspaceLoading } = useClientContext();
   const [activityRange, setActivityRange] = useState<ActivityRange>(7);
   const summaryQuery = useQuery({
-    queryKey: ["analytics-summary"],
+    queryKey: ["analytics-summary", selectedClientId],
     queryFn: getAnalyticsSummary,
+    enabled: !workspaceLoading && selectedClientId !== null,
   });
 
   const activityQuery = useQuery({
-    queryKey: ["delivery-activity", activityRange],
+    queryKey: ["delivery-activity", selectedClientId, activityRange],
     queryFn: () => getDeliveryActivity(activityRange),
+    enabled: !workspaceLoading && selectedClientId !== null,
   });
 
   const deliveriesQuery = useQuery({
-    queryKey: ["deliveries"],
+    queryKey: ["deliveries", selectedClientId],
     queryFn: getDeliveries,
+    enabled: !workspaceLoading && selectedClientId !== null,
   });
 
   const summary = summaryQuery.data;

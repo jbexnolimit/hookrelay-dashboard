@@ -1,4 +1,5 @@
 "use client";
+import { useClientContext } from "@/components/providers/client-provider";
 
 import { DashboardNavigation, MobileDashboardDrawer } from "@/components/dashboard/dashboard-navigation";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
@@ -133,6 +134,7 @@ function AttemptResultBadge({ result }: { result: string }) {
 }
 
 export function DeliveriesPage() {
+  const { selectedClientId, loading: workspaceLoading } = useClientContext();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -142,35 +144,44 @@ export function DeliveriesPage() {
   );
 
   const deliveriesQuery = useQuery({
-    queryKey: ["deliveries"],
+    queryKey: ["deliveries", selectedClientId],
     queryFn: getDeliveries,
+    enabled: !workspaceLoading && selectedClientId !== null,
   });
 
   const selectedDeliveryQuery = useQuery({
-    queryKey: ["delivery", selectedDeliveryId],
+    queryKey: ["delivery", selectedClientId, selectedDeliveryId],
     queryFn: () => getDelivery(selectedDeliveryId!),
-    enabled: selectedDeliveryId !== null,
+    enabled: !workspaceLoading && selectedClientId !== null && selectedDeliveryId !== null,
   });
 
   const deliveryAttemptsQuery = useQuery({
-    queryKey: ["delivery-attempts", selectedDeliveryId],
+    queryKey: ["delivery-attempts", selectedClientId, selectedDeliveryId],
     queryFn: () => getDeliveryAttempts(selectedDeliveryId!),
-    enabled: selectedDeliveryId !== null,
+    enabled: !workspaceLoading && selectedClientId !== null && selectedDeliveryId !== null,
   });
 
   const retryMutation = useMutation({
-    mutationFn: retryDelivery,
-    onSuccess: async (result, deliveryId) => {
-      queryClient.setQueryData(["delivery", deliveryId], result.delivery);
+    mutationFn: ({
+      deliveryId,
+    }: {
+      deliveryId: number;
+      clientId: string | null;
+    }) => retryDelivery(deliveryId),
+    onSuccess: async (result, variables) => {
+      const { deliveryId, clientId } = variables;
+      if (!clientId) return;
+
+      queryClient.setQueryData(["delivery", clientId, deliveryId], result.delivery);
 
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["delivery", deliveryId] }),
+        queryClient.invalidateQueries({ queryKey: ["delivery", clientId, deliveryId] }),
         queryClient.invalidateQueries({
-          queryKey: ["delivery-attempts", deliveryId],
+          queryKey: ["delivery-attempts", clientId, deliveryId],
         }),
-        queryClient.invalidateQueries({ queryKey: ["deliveries"] }),
-        queryClient.invalidateQueries({ queryKey: ["analytics-summary"] }),
-        queryClient.invalidateQueries({ queryKey: ["delivery-activity"] }),
+        queryClient.invalidateQueries({ queryKey: ["deliveries", clientId] }),
+        queryClient.invalidateQueries({ queryKey: ["analytics-summary", clientId] }),
+        queryClient.invalidateQueries({ queryKey: ["delivery-activity", clientId] }),
       ]);
     },
   });
@@ -650,8 +661,11 @@ export function DeliveriesPage() {
 
                     <button
                       type="button"
-                      disabled={retryMutation.isPending}
-                      onClick={() => retryMutation.mutate(delivery.id)}
+                      disabled={!selectedClientId || retryMutation.isPending}
+                      onClick={() => {
+  if (!selectedClientId) return;
+  retryMutation.mutate({ deliveryId: delivery.id, clientId: selectedClientId });
+}}
                       className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <RefreshCw

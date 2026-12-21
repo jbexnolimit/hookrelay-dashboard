@@ -1,4 +1,5 @@
 "use client";
+import { useClientContext } from "@/components/providers/client-provider";
 
 import { useMemo, useState } from "react";
 import {
@@ -138,6 +139,7 @@ function StatusBadge({ active }: { active: boolean }) {
 }
 
 export function EndpointsPage() {
+  const { selectedClientId, loading: workspaceLoading } = useClientContext();
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
@@ -149,13 +151,15 @@ export function EndpointsPage() {
   const [formError, setFormError] = useState("");
 
   const endpointsQuery = useQuery({
-    queryKey: ["endpoints"],
+    queryKey: ["endpoints", selectedClientId],
     queryFn: () => getEndpoints(),
+    enabled: !workspaceLoading && selectedClientId !== null,
   });
 
   const deliveriesQuery = useQuery({
-    queryKey: ["deliveries"],
+    queryKey: ["deliveries", selectedClientId],
     queryFn: getDeliveries,
+    enabled: !workspaceLoading && selectedClientId !== null,
   });
 
   const endpoints = endpointsQuery.data ?? EMPTY_ENDPOINTS;
@@ -219,7 +223,7 @@ export function EndpointsPage() {
   const createMutation = useMutation({
     mutationFn: createEndpoint,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["endpoints"] });
+      await queryClient.invalidateQueries({ queryKey: ["endpoints", selectedClientId] });
       setFormOpen(false);
       setFormError("");
       setEditingEndpoint(null);
@@ -237,7 +241,7 @@ export function EndpointsPage() {
       payload: Partial<WebhookEndpointPayload>;
     }) => updateEndpoint(id, payload),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["endpoints"] });
+      await queryClient.invalidateQueries({ queryKey: ["endpoints", selectedClientId] });
       setFormOpen(false);
       setFormError("");
       setEditingEndpoint(null);
@@ -249,8 +253,8 @@ export function EndpointsPage() {
   const deleteMutation = useMutation({
     mutationFn: deleteEndpoint,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["endpoints"] });
-      await queryClient.invalidateQueries({ queryKey: ["deliveries"] });
+      await queryClient.invalidateQueries({ queryKey: ["endpoints", selectedClientId] });
+      await queryClient.invalidateQueries({ queryKey: ["deliveries", selectedClientId] });
     },
   });
 
@@ -266,7 +270,7 @@ export function EndpointsPage() {
         is_active: isActive,
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["endpoints"] });
+      await queryClient.invalidateQueries({ queryKey: ["endpoints", selectedClientId] });
     },
   });
 

@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api/client";
 
 const STORAGE_KEY = "hookrelay.selectedClientId";
@@ -30,6 +30,7 @@ type ClientContextValue = {
   loading: boolean;
   error: string | null;
   selectClient: (clientId: string) => void;
+  platformAdmin: boolean;
   reloadMemberships: () => Promise<void>;
 };
 
@@ -38,9 +39,11 @@ const ClientContext = createContext<ClientContextValue | null>(null);
 export function ClientProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const pathname = usePathname();
+  const router = useRouter();
   const selectedClientIdRef = useRef<string | null>(null);
   const hasLoadedRef = useRef(false);
   const [memberships, setMemberships] = useState<ClientMembership[]>([]);
+  const [platformAdmin, setPlatformAdmin] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -49,15 +52,65 @@ export function ClientProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.get<ClientMembership[]>("/clients/me/");
-      const available = response.data;
+      const accessResponse = await fetch("/api/auth/access", {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      if (accessResponse.status === 401 || accessResponse.status === 403) {
+        router.replace("/login");
+        throw new Error("Your account is not authorized to access the dashboard.");
+      }
+      if (!accessResponse.ok) {
+        throw new Error("Unable to verify dashboard access. Please retry.");
+      }
+
+      const access = await accessResponse.json() as {
+        platformAdmin: boolean;
+        allowed: boolean;
+        memberships: ClientMembership[];
+      };
+
+      if (!access.allowed || !Array.isArray(access.memberships)) {
+        router.replace("/login");
+        throw new Error("Your account is not authorized to access the dashboard.");
+      }
+
+      setPlatformAdmin(access.platformAdmin);
+
+      // Preserve the user's own workspace before adding platform-wide clients.
+      const ownDefaultClientId =
+        access.memberships.find((item) => item.role === "admin")?.client_id ??
+        access.memberships[0]?.client_id ??
+        null;
+
+      let available = access.memberships;
+      if (access.platformAdmin) {
+        const response = await api.get<Array<{
+          id: string;
+          client_no: string;
+          name: string;
+        }>>("/platform/clients/");
+
+        available = response.data.map((client) => ({
+          membership_id: 0,
+          client_id: client.id,
+          client_no: client.client_no,
+          name: client.name,
+          role: "admin",
+        }));
+      }
+
       setMemberships(available);
 
       const storedId = window.localStorage.getItem(STORAGE_KEY);
       const restored = available.find((item) => item.client_id === storedId);
-      const nextId =
-        restored?.client_id ??
-        (available.length === 1 ? available[0].client_id : null);
+      const defaultWorkspaceId = access.platformAdmin
+        ? ownDefaultClientId ?? available[0]?.client_id ?? null
+        : available.find((item) => item.role === "admin")?.client_id ??
+          (available.length === 1 ? available[0].client_id : null);
+
+      const nextId = restored?.client_id ?? defaultWorkspaceId;
 
       if (selectedClientIdRef.current !== nextId) queryClient.clear();
       selectedClientIdRef.current = nextId;
@@ -69,13 +122,14 @@ export function ClientProvider({ children }: { children: React.ReactNode }) {
       if (selectedClientIdRef.current !== null) queryClient.clear();
       selectedClientIdRef.current = null;
       setMemberships([]);
+      setPlatformAdmin(false);
       setSelectedClientId(null);
       window.localStorage.removeItem(STORAGE_KEY);
       setError("Unable to load your client memberships. Please retry.");
     } finally {
       setLoading(false);
     }
-  }, [queryClient]);
+  }, [queryClient, router]);
 
   useEffect(() => {
     if (pathname === "/login") {
@@ -94,20 +148,21 @@ export function ClientProvider({ children }: { children: React.ReactNode }) {
 
   const selectClient = useCallback((clientId: string) => {
     const membership = memberships.find((item) => item.client_id === clientId);
-    if (!membership || clientId === selectedClientId) return;
+    if (!platformAdmin || !membership || clientId === selectedClientId) return;
 
     // Clear tenant-scoped cached data before displaying the new workspace.
     queryClient.clear();
     selectedClientIdRef.current = clientId;
     window.localStorage.setItem(STORAGE_KEY, clientId);
     setSelectedClientId(clientId);
-  }, [memberships, queryClient, selectedClientId]);
+  }, [memberships, platformAdmin, queryClient, selectedClientId]);
 
   const selectedMembership =
     memberships.find((item) => item.client_id === selectedClientId) ?? null;
 
   const value = useMemo<ClientContextValue>(() => ({
     memberships,
+    platformAdmin,
     selectedClientId,
     selectedMembership,
     loading,
@@ -116,6 +171,7 @@ export function ClientProvider({ children }: { children: React.ReactNode }) {
     reloadMemberships,
   }), [
     memberships,
+    platformAdmin,
     selectedClientId,
     selectedMembership,
     loading,

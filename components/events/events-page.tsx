@@ -1,4 +1,5 @@
 "use client";
+import { useClientContext } from "@/components/providers/client-provider";
 import { DashboardNavigation, MobileDashboardDrawer } from "@/components/dashboard/dashboard-navigation";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { useMemo, useState } from "react";
@@ -143,6 +144,7 @@ function DeliverySummary({ deliveries }: { deliveries: Delivery[] }) {
 }
 
 export function EventsPage() {
+  const { selectedClientId, loading: workspaceLoading } = useClientContext();
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
@@ -169,20 +171,21 @@ export function EventsPage() {
   }, [payloadText]);
 
   const eventsQuery = useQuery({
-    queryKey: ["events"],
+    queryKey: ["events", selectedClientId],
     queryFn: getEvents,
+    enabled: !workspaceLoading && selectedClientId !== null,
   });
 
   const selectedEventQuery = useQuery({
-    queryKey: ["event", selectedEventId],
+    queryKey: ["event", selectedClientId, selectedEventId],
     queryFn: () => getEvent(selectedEventId!),
-    enabled: selectedEventId !== null,
+    enabled: !workspaceLoading && selectedClientId !== null && selectedEventId !== null,
   });
 
   const eventDeliveriesQuery = useQuery({
-    queryKey: ["event-deliveries", selectedEventId],
+    queryKey: ["event-deliveries", selectedClientId, selectedEventId],
     queryFn: () => getEventDeliveries(selectedEventId!),
-    enabled: selectedEventId !== null,
+    enabled: !workspaceLoading && selectedClientId !== null && selectedEventId !== null,
   });
 
   const events = useMemo(
@@ -193,14 +196,14 @@ export function EventsPage() {
   const createEventMutation = useMutation({
   mutationFn: (payload: CreateEventPayload) => createEvent(payload),
   onSuccess: async (response) => {
-    await queryClient.invalidateQueries({ queryKey: ["events"] });
+    await queryClient.invalidateQueries({ queryKey: ["events", selectedClientId] });
 
     await queryClient.invalidateQueries({
-      queryKey: ["event", response.event.id],
+      queryKey: ["event", selectedClientId, response.event.id],
     });
 
     await queryClient.invalidateQueries({
-      queryKey: ["event-deliveries", response.event.id],
+      queryKey: ["event-deliveries", selectedClientId, response.event.id],
     });
 
     setFormError("");

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import axios from "axios";
 import {
   AlertCircle,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { DashboardNavigation, MobileDashboardDrawer } from "@/components/dashboard/dashboard-navigation";
+import { useClientContext } from "@/components/providers/client-provider";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,6 +29,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api/client";
 import { PlatformHealthPanel } from "@/components/platform/platform-health-panel";
 
@@ -122,8 +125,10 @@ function Status({ active }: { active: boolean }) {
 }
 
 export default function PlatformPage() {
+  const router = useRouter();
+  const { platformAdmin, loading: accessLoading, selectedClientId } = useClientContext();
+
   const [clients, setClients] = useState<Client[]>([]);
-  const [selectedId, setSelectedId] = useState("");
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [credentials, setCredentials] = useState<Credential[]>([]);
   const [loading, setLoading] = useState(true);
@@ -142,7 +147,7 @@ export default function PlatformPage() {
   const [role, setRole] = useState<Membership["role"]>("viewer");
   const [credentialName, setCredentialName] = useState("");
 
-  const selectedClient = clients.find((client) => client.id === selectedId) ?? null;
+  const selectedClient = clients.find((client) => client.id === selectedClientId) ?? null;
 
   const loadClients = useCallback(async () => {
     setLoading(true);
@@ -150,11 +155,6 @@ export default function PlatformPage() {
     try {
       const response = await api.get<Client[]>("/platform/clients/");
       setClients(response.data);
-      setSelectedId((current) =>
-        response.data.some((client) => client.id === current)
-          ? current
-          : response.data[0]?.id ?? "",
-      );
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -197,16 +197,38 @@ export default function PlatformPage() {
 
   async function refreshPlatform() {
     await loadClients();
-    await loadDetails(selectedId);
+    await loadDetails(selectedClientId ?? "");
   }
 
   useEffect(() => {
-    void Promise.resolve().then(() => loadClients());
-  }, [loadClients]);
+    if (accessLoading) return;
+
+    if (!platformAdmin) {
+      router.replace("/");
+      return;
+    }
+
+    void Promise.resolve().then(() => {
+      if (!accessLoading && platformAdmin) {
+        return loadClients();
+      }
+    });
+  }, [accessLoading, platformAdmin, router, loadClients]);
 
   useEffect(() => {
-    void Promise.resolve().then(() => loadDetails(selectedId));
-  }, [selectedId, loadDetails]);
+    if (accessLoading || !platformAdmin) return;
+
+    void Promise.resolve().then(() => {
+      if (!platformAdmin) return;
+
+      setMemberships([]);
+      setCredentials([]);
+      setIssued(null);
+      setCopied(false);
+
+      return loadDetails(selectedClientId ?? "");
+    });
+  }, [accessLoading, platformAdmin, selectedClientId, loadDetails]);
 
   async function createClient(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -220,7 +242,6 @@ export default function PlatformPage() {
         email: clientEmail.trim(),
       });
       setClients((current) => [...current, response.data]);
-      setSelectedId(response.data.id);
       setClientNo("");
       setClientName("");
       setClientEmail("");
@@ -255,17 +276,17 @@ export default function PlatformPage() {
 
   async function createMembership(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedId) return;
+    if (!selectedClientId) return;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      await api.post(`/platform/clients/${selectedId}/memberships/`, {
+      await api.post(`/platform/clients/${selectedClientId}/memberships/`, {
         gatekeeper_user_id: userId.trim(),
         role,
       });
       setUserId("");
-      await loadDetails(selectedId);
+      await loadDetails(selectedClientId);
       setNotice("Membership created.");
     } catch (cause) {
       setError(errorMessage(cause));
@@ -275,12 +296,12 @@ export default function PlatformPage() {
   }
 
   async function updateMembership(membership: Membership, changes: Partial<Membership>) {
-    if (!selectedId) return;
+    if (!selectedClientId) return;
     setBusy(true);
     setError("");
     try {
       const response = await api.patch<Membership>(
-        `/platform/clients/${selectedId}/memberships/${membership.id}/`,
+        `/platform/clients/${selectedClientId}/memberships/${membership.id}/`,
         changes,
       );
       setMemberships((current) =>
@@ -296,7 +317,7 @@ export default function PlatformPage() {
 
   async function createCredential(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedId) return;
+    if (!selectedClientId) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -304,7 +325,7 @@ export default function PlatformPage() {
     setCopied(false);
     try {
       const response = await api.post<IssuedCredential>(
-        `/platform/clients/${selectedId}/credentials/`,
+        `/platform/clients/${selectedClientId}/credentials/`,
         { name: credentialName.trim() },
       );
       setIssued(response.data);
@@ -319,13 +340,13 @@ export default function PlatformPage() {
   }
 
   async function revokeCredential(credential: Credential) {
-    if (!selectedId || !window.confirm(`Revoke credential "${credential.name}"?`)) return;
+    if (!selectedClientId || !window.confirm(`Revoke credential "${credential.name}"?`)) return;
     setBusy(true);
     setError("");
     setNotice("");
     try {
       const response = await api.post<Credential>(
-        `/platform/clients/${selectedId}/credentials/${credential.id}/revoke/`,
+        `/platform/clients/${selectedClientId}/credentials/${credential.id}/revoke/`,
       );
       setCredentials((current) =>
         current.map((item) => item.id === response.data.id ? response.data : item),
@@ -348,6 +369,16 @@ export default function PlatformPage() {
     } catch {
       setError("Clipboard access failed. Select and copy the token manually.");
     }
+  }
+
+  if (accessLoading || !platformAdmin) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-6">
+        <p className="text-sm text-muted-foreground">
+          {accessLoading ? "Verifying platform access…" : "Redirecting…"}
+        </p>
+      </div>
+    );
   }
 
   return (
@@ -447,37 +478,20 @@ export default function PlatformPage() {
               </Card>
             </div>
 
-            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
+            <Tabs defaultValue="workspaces" className="w-full">
+              <TabsList className="grid h-auto w-full grid-cols-3 sm:w-fit">
+                <TabsTrigger value="workspaces">Workspaces</TabsTrigger>
+                <TabsTrigger value="access">Access</TabsTrigger>
+                <TabsTrigger value="credentials">Credentials</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="workspaces" className="mt-4">
               <Card>
                 <CardHeader>
                   <CardTitle>Client workspaces</CardTitle>
-                  <CardDescription>Create a workspace or select one to manage access and credentials.</CardDescription>
+                  <CardDescription>Create workspaces here; manage access and credentials for the active workspace selected on Overview.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <label className="block space-y-1.5 text-sm">
-                    <span className="font-medium">Selected client</span>
-                    <select
-                      className={fieldClass}
-                      value={selectedId}
-                      onChange={(event) => {
-                        detailsRequestIdRef.current += 1;
-                        setMemberships([]);
-                        setCredentials([]);
-                        setIssued(null);
-                        setCopied(false);
-                        setSelectedId(event.target.value);
-                      }}
-                      disabled={loading || clients.length === 0}
-                    >
-                      {clients.length === 0 && <option value="">No clients available</option>}
-                      {clients.map((client) => (
-                        <option key={client.id} value={client.id}>
-                          {client.name} ({client.client_no}){client.is_active ? "" : " — inactive"}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
                   {selectedClient && (
                     <div className="rounded-xl border border-border/70 p-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -535,7 +549,10 @@ export default function PlatformPage() {
                   </div>
                 </CardContent>
               </Card>
+              </TabsContent>
 
+              <TabsContent value="access" className="mt-4">
+                <div className="space-y-6">
               <Card>
                 <CardHeader>
                   <CardTitle>Grant workspace access</CardTitle>
@@ -575,7 +592,6 @@ export default function PlatformPage() {
                   </form>
                 </CardContent>
               </Card>
-            </div>
 
             <Card>
               <CardHeader>
@@ -621,7 +637,10 @@ export default function PlatformPage() {
                 )}
               </CardContent>
             </Card>
+                </div>
+              </TabsContent>
 
+              <TabsContent value="credentials" className="mt-4">
             <Card>
               <CardHeader>
                 <CardTitle>Integration credentials</CardTitle>
@@ -696,6 +715,8 @@ export default function PlatformPage() {
                 )}
               </CardContent>
             </Card>
+              </TabsContent>
+            </Tabs>
 
             <p className="text-xs text-muted-foreground">
               Platform access is enforced by the HookRelay API through Gatekeeper. Hiding this page or navigation item is not an authorization boundary.

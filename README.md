@@ -221,15 +221,24 @@ client-scoped memberships, and issue or revoke integration credentials. Membersh
 creation expects the UUID of an existing Gatekeeper user; it does not register users
 in Gatekeeper. Workspace roles are `admin`, `operator`, and `viewer`.
 
-The workspace selector uses the authenticated user's active memberships from
-`GET /api/clients/me/`. For tenant-scoped requests, the dashboard proxy forwards a
-validated `X-HookRelay-Client` UUID. HookRelay must validate that membership on the
-server for every request; this header is a workspace selector, not proof of access.
-Switching workspaces clears the React Query cache.
+Ordinary users select from active memberships returned by `GET /api/clients/me/`.
+A user identity can have only one active workspace membership at a time. Platform
+administrators can switch between active clients, including clients where they do
+not have an ordinary workspace membership. Team is restricted to workspace admins;
+Credentials is available to workspace admins and platform admins.
 
-Integration credential plaintext is returned only at creation time. Copy it directly
-to a trusted secret manager. Do not commit it, store it in browser local storage, or
-expect to retrieve it from the credential list. Revocation disables the credential.
+For tenant-scoped requests, the dashboard proxy forwards the selected
+`X-HookRelay-Client` UUID. HookRelay must validate access on the server for every
+request; this header is a workspace selector, not proof of access. Switching
+workspaces clears the React Query cache.
+
+Credential creation and rotation return plaintext tokens. Active credentials with
+encrypted token storage can also be revealed by authorized workspace or platform
+admins. Legacy credentials without encrypted token data must be rotated. Listings
+contain metadata only. Store tokens in a trusted secret manager; never commit them
+or store them in browser local storage. Rotation immediately revokes the old key.
+The backend requires `HOOKRELAY_CREDENTIAL_ENCRYPTION_KEY` to create or reveal
+encrypted credentials. Keep it stable and never commit or log its value.
 
 ### Platform setup and validation
 
@@ -253,8 +262,9 @@ A selected workspace and its `X-HookRelay-Client` header do not grant
 platform-wide access. Keep validating that ordinary workspace users receive
 a denied response from platform endpoints.
 
-Worker status and Kafka consumer lag may display as unknown because those
-telemetry sources are not instrumented yet; do not treat unknown as healthy.
+Worker status and Kafka consumer lag depend on worker heartbeat telemetry.
+They may be unknown when recent metrics have not been reported or telemetry is
+unavailable; do not treat unknown as healthy.
 
 Static frontend checks:
 

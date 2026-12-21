@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { DashboardAccessError, resolveDashboardAccess } from "@/lib/auth/access";
 import {
   gatekeeperUrl,
   isSameOrigin,
@@ -83,6 +84,25 @@ export async function POST(request: NextRequest) {
       typeof tokens.refresh_expires_in !== "number"
     ) {
       return NextResponse.json({ error: "Authentication service unavailable." }, { status: 502 });
+    }
+
+    let access;
+    try {
+      access = await resolveDashboardAccess(tokens.access_token);
+    } catch (error) {
+      const status = error instanceof DashboardAccessError ? error.status : 503;
+      const message =
+        error instanceof DashboardAccessError
+          ? error.message
+          : "Unable to verify dashboard access.";
+      return NextResponse.json({ error: message }, { status });
+    }
+
+    if (!access.allowed) {
+      return NextResponse.json(
+        { error: "Your account does not have permission to access the HookRelay dashboard." },
+        { status: 403 },
+      );
     }
 
     const response = NextResponse.json({ success: true });

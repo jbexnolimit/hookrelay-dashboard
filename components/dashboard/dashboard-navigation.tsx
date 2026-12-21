@@ -30,6 +30,8 @@ import {
   LogOut,
   LoaderCircle,
   ShieldCheck,
+  Users,
+  KeyRound,
 } from "lucide-react";
 
 const navigation = [
@@ -38,6 +40,8 @@ const navigation = [
   { label: "Events", href: "/events", icon: Radio },
   { label: "Endpoints", href: "/endpoints", icon: Webhook },
   { label: "Analytics", href: "/analytics", icon: Zap },
+  { label: "Team", href: "/team", icon: Users },
+  { label: "Credentials", href: "/credentials", icon: KeyRound },
   { label: "Platform", href: "/platform", icon: ShieldCheck },
 ];
 
@@ -50,6 +54,8 @@ function WorkspaceSelector() {
     error,
     selectClient,
     reloadMemberships,
+    platformAdmin,
+    selectedMembership,
   } = useClientContext();
 
   return (
@@ -57,24 +63,30 @@ function WorkspaceSelector() {
       <label className="block text-xs font-medium text-muted-foreground">
         Active workspace
       </label>
-      <Select
-        value={selectedClientId ?? ""}
-        onValueChange={(value) => {
-          if (typeof value === "string" && value) selectClient(value);
-        }}
-        disabled={loading || memberships.length === 0}
-      >
-        <SelectTrigger className="w-full" aria-label="Active workspace">
-          <SelectValue placeholder={loading ? "Loading workspaces…" : "Select workspace"} />
-        </SelectTrigger>
-        <SelectContent>
-          {memberships.map((membership) => (
-            <SelectItem key={membership.client_id} value={membership.client_id}>
-              {membership.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {platformAdmin ? (
+        <Select
+          value={selectedClientId ?? ""}
+          onValueChange={(value) => {
+            if (typeof value === "string" && value) selectClient(value);
+          }}
+          disabled={loading || memberships.length === 0}
+        >
+          <SelectTrigger className="w-full" aria-label="Active workspace">
+            <SelectValue placeholder={loading ? "Loading workspaces…" : "Select workspace"} />
+          </SelectTrigger>
+          <SelectContent>
+            {memberships.map((membership) => (
+              <SelectItem key={membership.client_id} value={membership.client_id}>
+                {membership.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <div className="rounded-md border border-border/60 px-3 py-2 text-sm">
+          {loading ? "Loading workspace…" : selectedMembership?.name ?? "No workspace assigned"}
+        </div>
+      )}
       {!loading && memberships.length === 0 && (
         <p className="text-xs text-muted-foreground">
           No active client workspaces are assigned to your account.
@@ -146,19 +158,34 @@ function LogoutButton({ onLoggedOut }: { onLoggedOut?: () => void }) {
 
 export function DashboardNavigation() {
   const pathname = usePathname();
+  const { platformAdmin, selectedMembership } = useClientContext();
+  const isWorkspaceAdmin =
+    !platformAdmin &&
+    selectedMembership !== null &&
+    selectedMembership.membership_id > 0 &&
+    selectedMembership.role === "admin";
+  const visibleNavigation = navigation.filter((item) => {
+    if (item.href === "/platform") return platformAdmin;
+    if (item.href === "/team") return isWorkspaceAdmin;
+    if (item.href === "/credentials") return platformAdmin || isWorkspaceAdmin;
+    return true;
+  });
 
   return (
     <div className="px-4 py-5">
-      <div className="mb-3 px-3">
-        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-          Workspace
-        </p>
-      </div>
-
-      <WorkspaceSelector />
+      {pathname === "/" && (
+        <>
+          <div className="mb-3 px-3">
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Workspace
+            </p>
+          </div>
+          <WorkspaceSelector />
+        </>
+      )}
 
       <nav className="space-y-1">
-        {navigation.map((item) => {
+        {visibleNavigation.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href;
 
@@ -189,6 +216,18 @@ export function DashboardNavigation() {
 export function MobileDashboardDrawer() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const { platformAdmin, selectedMembership } = useClientContext();
+  const isWorkspaceAdmin =
+    !platformAdmin &&
+    selectedMembership !== null &&
+    selectedMembership.membership_id > 0 &&
+    selectedMembership.role === "admin";
+  const visibleNavigation = navigation.filter((item) => {
+    if (item.href === "/platform") return platformAdmin;
+    if (item.href === "/team") return isWorkspaceAdmin;
+    if (item.href === "/credentials") return platformAdmin || isWorkspaceAdmin;
+    return true;
+  });
 
   return (
     <div className="lg:hidden">
@@ -217,14 +256,17 @@ export function MobileDashboardDrawer() {
           </SheetHeader>
 
           <div className="px-4 py-5">
-            <p className="mb-3 px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Workspace
-            </p>
-
-            <WorkspaceSelector />
+            {pathname === "/" && (
+              <>
+                <p className="mb-3 px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Workspace
+                </p>
+                <WorkspaceSelector />
+              </>
+            )}
 
             <nav aria-label="Mobile dashboard navigation" className="space-y-1">
-              {navigation.map((item) => {
+              {visibleNavigation.map((item) => {
                 const Icon = item.icon;
                 const active = pathname === item.href;
 
