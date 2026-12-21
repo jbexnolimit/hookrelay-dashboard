@@ -1,4 +1,5 @@
 "use client";
+import { queryKeys } from "@/lib/query-keys";
 import { useClientContext } from "@/components/providers/client-provider";
 import { useState } from "react";
 import {
@@ -132,13 +133,15 @@ export function DashboardOverview() {
       queryClient.setQueryData(["delivery", clientId, deliveryId], result.delivery);
 
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["delivery", clientId, deliveryId] }),
         queryClient.invalidateQueries({
           queryKey: ["delivery-attempts", clientId, deliveryId],
         }),
         queryClient.invalidateQueries({ queryKey: ["deliveries", clientId] }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.endpointDeliveryCounts(clientId),
+        }),
         queryClient.invalidateQueries({ queryKey: ["analytics-summary", clientId] }),
-        queryClient.invalidateQueries({ queryKey: ["delivery-activity", clientId] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.deliveryActivityPrefix(clientId) }),
       ]);
     },
   });
@@ -168,7 +171,7 @@ export function DashboardOverview() {
   });
 
   const activityQuery = useQuery({
-    queryKey: ["delivery-activity", selectedClientId],
+    queryKey: queryKeys.deliveryActivity(selectedClientId),
     queryFn: () => getDeliveryActivity(),
     enabled: !workspaceLoading && selectedClientId !== null,
   });

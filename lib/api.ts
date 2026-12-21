@@ -1,5 +1,6 @@
 export type { AnalyticsSummary } from "./api/types/analytics";
 export type { Delivery } from "./api/types/delivery";
+export type { EndpointDeliveryCount, EndpointDeliveryCountsResponse } from "./api/endpoints";
 export type {
   DeliveryActivity,
   DeliveryActivityDay,
@@ -36,4 +37,5 @@ export {
   createEndpoint,
   updateEndpoint,
   deleteEndpoint,
+  getEndpointDeliveryCounts,
 } from "./api/endpoints";

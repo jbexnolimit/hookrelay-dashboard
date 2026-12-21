@@ -1,4 +1,25 @@
 import { api } from "./client";
+
+export type EndpointDeliveryCount = {
+  endpoint_id: number;
+  total: number;
+  delivered: number;
+  failed: number;
+  in_progress: number;
+};
+
+export type EndpointDeliveryCountsResponse = {
+  total_deliveries: number;
+  counts: EndpointDeliveryCount[];
+};
+
+export async function getEndpointDeliveryCounts():
+Promise<EndpointDeliveryCountsResponse> {
+  const { data } = await api.get<EndpointDeliveryCountsResponse>(
+    "/webhooks/delivery-counts/",
+  );
+  return data;
+}
 import type {
   WebhookEndpoint,
   WebhookEndpointFilters,

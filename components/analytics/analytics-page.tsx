@@ -1,4 +1,5 @@
 "use client";
+import { queryKeys } from "@/lib/query-keys";
 import { useClientContext } from "@/components/providers/client-provider";
 
 import { useMemo, useState } from "react";
@@ -121,7 +122,7 @@ export function AnalyticsPage() {
   });
 
   const activityQuery = useQuery({
-    queryKey: ["delivery-activity", selectedClientId, activityRange],
+    queryKey: queryKeys.deliveryActivity(selectedClientId, activityRange),
     queryFn: () => getDeliveryActivity(activityRange),
     enabled: !workspaceLoading && selectedClientId !== null,
   });

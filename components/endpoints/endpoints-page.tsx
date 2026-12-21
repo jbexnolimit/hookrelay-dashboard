@@ -42,15 +42,15 @@ import {
 import {
   createEndpoint,
   deleteEndpoint,
-  getDeliveries,
+  getEndpointDeliveryCounts,
   getEndpoints,
   updateEndpoint,
 } from "@/lib/api";
 import type {
-  Delivery,
   WebhookEndpoint,
   WebhookEndpointPayload,
 } from "@/lib/api";
+import { queryKeys } from "@/lib/query-keys";
 
 type EndpointDraft = {
   name: string;
@@ -61,7 +61,6 @@ type EndpointDraft = {
 };
 
 const EMPTY_ENDPOINTS: WebhookEndpoint[] = [];
-const EMPTY_DELIVERIES: Delivery[] = [];
 
 const emptyDraft: EndpointDraft = {
   name: "",
@@ -156,47 +155,29 @@ export function EndpointsPage() {
     enabled: !workspaceLoading && selectedClientId !== null,
   });
 
-  const deliveriesQuery = useQuery({
-    queryKey: ["deliveries", selectedClientId],
-    queryFn: getDeliveries,
+  const deliveryCountsQuery = useQuery({
+    queryKey: queryKeys.endpointDeliveryCounts(selectedClientId),
+    queryFn: getEndpointDeliveryCounts,
     enabled: !workspaceLoading && selectedClientId !== null,
   });
 
   const endpoints = endpointsQuery.data ?? EMPTY_ENDPOINTS;
-  const deliveries = deliveriesQuery.data ?? EMPTY_DELIVERIES;
 
-  const deliveryCounts = useMemo(() => {
-    const counts = new Map<
-      number,
-      { total: number; delivered: number; failed: number; inProgress: number }
-    >();
-
-    for (const delivery of deliveries) {
-      const count = counts.get(delivery.endpoint) ?? {
-        total: 0,
-        delivered: 0,
-        failed: 0,
-        inProgress: 0,
-      };
-
-      count.total += 1;
-
-      if (delivery.status === "delivered") {
-        count.delivered += 1;
-      } else if (delivery.status === "failed") {
-        count.failed += 1;
-      } else if (
-        delivery.status === "queued" ||
-        delivery.status === "processing"
-      ) {
-        count.inProgress += 1;
-      }
-
-      counts.set(delivery.endpoint, count);
-    }
-
-    return counts;
-  }, [deliveries]);
+  const deliveryCounts = useMemo(
+    () =>
+      new Map(
+        (deliveryCountsQuery.data?.counts ?? []).map((count) => [
+          count.endpoint_id,
+          {
+            total: count.total,
+            delivered: count.delivered,
+            failed: count.failed,
+            inProgress: count.in_progress,
+          },
+        ]),
+      ),
+    [deliveryCountsQuery.data],
+  );
 
   const filteredEndpoints = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -357,7 +338,7 @@ export function EndpointsPage() {
   function handleDelete(endpoint: WebhookEndpoint) {
     const count = deliveryCounts.get(endpoint.id)?.total ?? 0;
 
-    if (!deliveriesQuery.isSuccess) return;
+    if (!deliveryCountsQuery.isSuccess) return;
 
     if (count > 0) {
       window.alert(
@@ -461,7 +442,9 @@ export function EndpointsPage() {
               <CardHeader className="pb-2">
                 <CardDescription>Associated deliveries</CardDescription>
                 <CardTitle className="text-2xl">
-                  {deliveriesQuery.isSuccess ? deliveries.length : "—"}
+                  {deliveryCountsQuery.isSuccess
+                    ? deliveryCountsQuery.data.total_deliveries
+                    : "—"}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -627,7 +610,7 @@ export function EndpointsPage() {
                           {deliveryCount === 1 ? "" : "s"}
                         </p>
 
-                        {deliveriesQuery.isSuccess && (
+                        {deliveryCountsQuery.isSuccess && (
                           <div
                             className="flex flex-wrap gap-x-3 gap-y-1 text-xs"
                             aria-label="Delivery health"
@@ -675,12 +658,12 @@ export function EndpointsPage() {
                           variant="destructive"
                           size="sm"
                           disabled={
-                            !deliveriesQuery.isSuccess ||
+                            !deliveryCountsQuery.isSuccess ||
                             deliveryCount > 0 ||
                             deleteMutation.isPending
                           }
                           title={
-                            !deliveriesQuery.isSuccess
+                            !deliveryCountsQuery.isSuccess
                               ? "Delivery records could not be verified"
                               : deliveryCount > 0
                                 ? "This endpoint has associated deliveries"
@@ -713,7 +696,7 @@ export function EndpointsPage() {
                 </div>
               )}
 
-              {deliveriesQuery.isError && (
+              {deliveryCountsQuery.isError && (
                 <p className="flex items-center gap-2 text-xs text-amber-700">
                   <ShieldAlert className="size-4 shrink-0" />
                   Delivery records could not be loaded. Deletion is disabled for safety.
