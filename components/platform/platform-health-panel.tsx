@@ -94,8 +94,13 @@ type Health = {
   };
   infrastructure: {
     worker_status: string;
+    known_worker_instances: number;
+    active_worker_instances: number;
+    heartbeat_timeout_seconds: number;
     kafka_status: string;
     consumer_lag: number | null;
+    assigned_partitions: number | null;
+    kafka_metrics_at: string | null;
     note: string;
   };
 };
@@ -120,6 +125,10 @@ function timestamp(value: string | null | undefined): string {
   if (!value) return "—";
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? "Unknown" : parsed.toLocaleString();
+}
+
+function statusLabel(value: string | null | undefined): string {
+  return value ? value.replaceAll("_", " ") : "unknown";
 }
 
 function messageFor(error: unknown): string {
@@ -156,6 +165,7 @@ export function PlatformHealthPanel() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [metricsAgeSeconds, setMetricsAgeSeconds] = useState<number | null>(null);
 
   const loadHealth = useCallback(async () => {
     setLoading(true);
@@ -165,6 +175,15 @@ export function PlatformHealthPanel() {
         `/platform/health/?page=${page}&page_size=10`,
       );
       setHealth(response.data);
+
+      const metricsAt = response.data.infrastructure.kafka_metrics_at
+        ? new Date(response.data.infrastructure.kafka_metrics_at).getTime()
+        : null;
+      setMetricsAgeSeconds(
+        metricsAt == null || Number.isNaN(metricsAt)
+          ? null
+          : Math.max(0, (Date.now() - metricsAt) / 1000),
+      );
     } catch (cause) {
       setError(messageFor(cause));
     } finally {
@@ -184,6 +203,16 @@ export function PlatformHealthPanel() {
   const activity = health?.activity_24h;
   const queue = health?.queue;
   const infrastructure = health?.infrastructure;
+
+  const kafkaMetricsStale =
+    metricsAgeSeconds == null ||
+    !Number.isFinite(metricsAgeSeconds) ||
+    metricsAgeSeconds > (infrastructure?.heartbeat_timeout_seconds ?? 30);
+
+  const kafkaStatus =
+    kafkaMetricsStale && infrastructure?.kafka_status === "healthy"
+      ? "stale"
+      : infrastructure?.kafka_status ?? "unknown";
 
   return (
     <section aria-labelledby="platform-health-title" className="space-y-4">
@@ -275,14 +304,45 @@ export function PlatformHealthPanel() {
                 <div className="flex justify-between gap-3 text-sm"><span>Average response time</span><strong>{activity?.attempts.average_response_time_ms == null ? "—" : `${activity.attempts.average_response_time_ms} ms`}</strong></div>
                 <div className="border-t border-border/60 pt-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm">Worker telemetry</span>
-                    <Badge variant="outline">Unknown</Badge>
+                    <span className="text-sm">Worker status</span>
+                    <Badge variant="outline">
+                      {statusLabel(infrastructure?.worker_status)}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {count(infrastructure?.active_worker_instances)} active of{" "}
+                    {count(infrastructure?.known_worker_instances)} known · heartbeat threshold{" "}
+                    {count(infrastructure?.heartbeat_timeout_seconds)}s
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm">Kafka status</span>
+                    <Badge variant="outline">{statusLabel(kafkaStatus)}</Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Latest metrics: {timestamp(infrastructure?.kafka_metrics_at)}
+                    {metricsAgeSeconds != null &&
+                      Number.isFinite(metricsAgeSeconds) &&
+                      ` · ${age(Math.floor(Math.max(0, metricsAgeSeconds)))} ago`}
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm">Consumer lag</span>
+                    <strong>
+                      {kafkaMetricsStale
+                        ? "Stale / unknown"
+                        : count(infrastructure?.consumer_lag)}
+                    </strong>
                   </div>
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm">Kafka consumer lag</span>
-                    <Badge variant="outline">Not instrumented</Badge>
+                    <span className="text-sm">Assigned partitions</span>
+                    <strong>
+                      {kafkaMetricsStale
+                        ? "Stale / unknown"
+                        : count(infrastructure?.assigned_partitions)}
+                    </strong>
                   </div>
-                  <p className="mt-2 text-xs text-muted-foreground">{infrastructure?.note}</p>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {infrastructure?.note}
+                  </p>
                 </div>
               </CardContent>
             </Card>

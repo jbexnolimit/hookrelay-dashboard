@@ -54,6 +54,7 @@ type Membership = {
   id: number;
   client_id: string;
   gatekeeper_user_id: string;
+  email?: string | null;
   role: "admin" | "operator" | "viewer";
   is_active: boolean;
   created_at: string;
@@ -85,6 +86,14 @@ function errorMessage(error: unknown): string {
     const data = error.response?.data;
 
     if (status === 401) return "Your session is no longer valid. Sign in again.";
+
+    if (data && typeof data === "object") {
+      const detail = (data as Record<string, unknown>).detail;
+      if (status === 403 && typeof detail === "string" && detail.trim()) {
+        return detail;
+      }
+    }
+
     if (status === 403) {
       return "Platform Super Admin permission is required for this operation.";
     }
@@ -133,7 +142,7 @@ function Status({ active }: { active: boolean }) {
 
 export default function PlatformPage() {
   const router = useRouter();
-  const { platformAdmin, loading: accessLoading, selectedClientId } = useClientContext();
+  const { platformAdmin, loading: accessLoading, selectedClientId, selectClient } = useClientContext();
 
   const [clients, setClients] = useState<Client[]>([]);
   const [memberships, setMemberships] = useState<Membership[]>([]);
@@ -154,8 +163,34 @@ export default function PlatformPage() {
   const [userId, setUserId] = useState("");
   const [role, setRole] = useState<Membership["role"]>("viewer");
   const [credentialName, setCredentialName] = useState("");
+  const [clientSearch, setClientSearch] = useState("");
+  const [clientStatusFilter, setClientStatusFilter] = useState<"all" | "active" | "inactive">("all");
+  const [membershipSearch, setMembershipSearch] = useState("");
+  const [membershipRoleFilter, setMembershipRoleFilter] = useState<"all" | Membership["role"]>("all");
+  const [membershipStatusFilter, setMembershipStatusFilter] = useState<"all" | "active" | "inactive">("all");
 
   const selectedClient = clients.find((client) => client.id === selectedClientId) ?? null;
+  const filteredClients = clients.filter((client) => {
+    const query = clientSearch.trim().toLowerCase();
+    const matchesSearch = !query || [client.name, client.client_no, client.email]
+      .some((value) => value.toLowerCase().includes(query));
+    const matchesStatus = clientStatusFilter === "all" ||
+      (clientStatusFilter === "active" ? client.is_active : !client.is_active);
+    return matchesSearch && matchesStatus;
+  });
+
+  const filteredMemberships = memberships.filter((membership) => {
+    const query = membershipSearch.trim().toLowerCase();
+    const matchesSearch = !query || [
+      membership.email ?? "",
+      membership.gatekeeper_user_id,
+      String(membership.id),
+    ].some((value) => value.toLowerCase().includes(query));
+    const matchesRole = membershipRoleFilter === "all" || membership.role === membershipRoleFilter;
+    const matchesStatus = membershipStatusFilter === "all" ||
+      (membershipStatusFilter === "active" ? membership.is_active : !membership.is_active);
+    return matchesSearch && matchesRole && matchesStatus;
+  });
 
   const loadClients = useCallback(async () => {
     setLoading(true);
@@ -539,6 +574,107 @@ export default function PlatformPage() {
                     </Button>
                   </div>
 
+                  <div className="space-y-3">
+                    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
+                      <Input
+                        aria-label="Search client workspaces"
+                        placeholder="Search name, client number, or email…"
+                        value={clientSearch}
+                        onChange={(event) => setClientSearch(event.target.value)}
+                      />
+                      <select
+                        aria-label="Filter workspaces by status"
+                        className={fieldClass}
+                        value={clientStatusFilter}
+                        onChange={(event) => setClientStatusFilter(event.target.value as typeof clientStatusFilter)}
+                      >
+                        <option value="all">All statuses</option>
+                        <option value="active">Active only</option>
+                        <option value="inactive">Inactive only</option>
+                      </select>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-xs text-muted-foreground">
+                        {filteredClients.length} of {clients.length} workspace{clients.length === 1 ? "" : "s"}
+                      </p>
+                      {(clientSearch || clientStatusFilter !== "all") && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setClientSearch("");
+                            setClientStatusFilter("all");
+                          }}
+                        >
+                          Clear filters
+                        </Button>
+                      )}
+                    </div>
+
+                    {loading ? (
+                      <p className="py-4 text-sm text-muted-foreground">Loading workspaces…</p>
+                    ) : filteredClients.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-border/70 px-4 py-8 text-center">
+                        <p className="text-sm font-medium">No matching workspaces</p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Try another search or clear your filters.
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="mt-3"
+                          onClick={() => {
+                            setClientSearch("");
+                            setClientStatusFilter("all");
+                          }}
+                        >
+                          Clear filters
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {filteredClients.map((client) => {
+                          const isSelected = client.id === selectedClientId;
+                          return (
+                            <div
+                              key={client.id}
+                              className={`flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center ${
+                                isSelected
+                                  ? "border-primary/50 bg-primary/5"
+                                  : "border-border/70"
+                              }`}
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="font-medium">{client.name}</p>
+                                  {isSelected && <Badge variant="secondary">Selected</Badge>}
+                                </div>
+                                <p className="mt-1 text-sm text-muted-foreground">
+                                  {client.client_no} · {client.email}
+                                </p>
+                              </div>
+                              <div className="flex items-center justify-between gap-3 sm:justify-end">
+                                <Status active={client.is_active} />
+                                <Button
+                                  type="button"
+                                  variant={isSelected ? "secondary" : "outline"}
+                                  size="sm"
+                                  disabled={isSelected || !client.is_active}
+                                  onClick={() => selectClient(client.id)}
+                                >
+                                  {isSelected ? "Current workspace" : "Select workspace"}
+                                </Button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
                   <Sheet open={createClientOpen} onOpenChange={setCreateClientOpen}>
                     <SheetContent className="w-full gap-0 overflow-y-auto p-0 sm:max-w-lg">
                       <SheetHeader className="border-b border-border/60 p-6 pr-14">
@@ -681,17 +817,51 @@ export default function PlatformPage() {
                 <CardTitle>Memberships</CardTitle>
                 <CardDescription>Active status and role apply only to the selected workspace.</CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Input
+                    aria-label="Search memberships"
+                    placeholder="Search email, UUID, or membership #"
+                    value={membershipSearch}
+                    onChange={(event) => setMembershipSearch(event.target.value)}
+                    disabled={detailsLoading}
+                  />
+                  <select
+                    aria-label="Filter memberships by role"
+                    className={fieldClass}
+                    value={membershipRoleFilter}
+                    onChange={(event) => setMembershipRoleFilter(event.target.value as typeof membershipRoleFilter)}
+                    disabled={detailsLoading}
+                  >
+                    <option value="all">All roles</option>
+                    <option value="admin">Admin</option>
+                    <option value="operator">Operator</option>
+                    <option value="viewer">Viewer</option>
+                  </select>
+                  <select
+                    aria-label="Filter memberships by status"
+                    className={fieldClass}
+                    value={membershipStatusFilter}
+                    onChange={(event) => setMembershipStatusFilter(event.target.value as typeof membershipStatusFilter)}
+                    disabled={detailsLoading}
+                  >
+                    <option value="all">All statuses</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </select>
+                </div>
                 {detailsLoading ? (
                   <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" /> Loading memberships…</p>
                 ) : memberships.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No memberships found for this client.</p>
+                ) : filteredMemberships.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No memberships match these search and filter settings.</p>
                 ) : (
                   <div className="space-y-3">
-                    {memberships.map((membership) => (
+                    {filteredMemberships.map((membership) => (
                       <div key={membership.id} className="flex flex-col gap-3 rounded-xl border border-border/70 p-3 sm:flex-row sm:items-center">
                         <div className="min-w-0 flex-1">
-                          <p className="break-all font-mono text-xs">{membership.gatekeeper_user_id}</p>
+                          <p className="break-all text-sm">{membership.email || membership.gatekeeper_user_id}</p>
                           <p className="mt-1 text-xs text-muted-foreground">Membership #{membership.id}</p>
                         </div>
                         <select

@@ -1,4 +1,5 @@
 "use client";
+import axios from "axios";
 import { queryKeys } from "@/lib/query-keys";
 import { useClientContext } from "@/components/providers/client-provider";
 
@@ -47,6 +48,43 @@ import {
 } from "@/components/ui/sheet";
 
 const PAGE_SIZE = 10;
+
+function retryErrorMessage(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    const data = error.response?.data;
+
+    if (status === 401) return "Your session has expired. Please sign in again.";
+    if (!error.response) {
+      return "Cannot reach HookRelay. Check that the dashboard and backend are running.";
+    }
+
+    if (typeof data === "string" && data.trim()) return data;
+
+    if (data && typeof data === "object") {
+      const fields = data as Record<string, unknown>;
+      const detail = fields.detail;
+      if (typeof detail === "string" && detail.trim()) return detail;
+
+      const messages = Object.entries(fields)
+        .map(([key, value]) => {
+          const message = Array.isArray(value)
+            ? value.filter((item) => typeof item === "string").join(", ")
+            : typeof value === "string"
+              ? value
+              : "";
+          return message ? `${key}: ${message}` : "";
+        })
+        .filter(Boolean);
+
+      if (messages.length) return messages.join(" · ");
+    }
+  }
+
+  return error instanceof Error && error.message
+    ? error.message
+    : "Could not queue the retry. Please try again.";
+}
 
 function formatCountdown(totalSeconds: number): string {
   const seconds = Math.max(0, totalSeconds);
@@ -1101,9 +1139,7 @@ export function DeliveriesPage() {
                     {retryMutation.isError &&
                       retryMutation.variables?.deliveryId === delivery.id && (
                         <p className="text-sm text-destructive" role="alert">
-                          {retryMutation.error instanceof Error
-                            ? retryMutation.error.message
-                            : "Could not queue the retry. Please try again."}
+                          {retryErrorMessage(retryMutation.error)}
                         </p>
                       )}
                   </div>

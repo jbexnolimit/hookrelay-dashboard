@@ -52,7 +52,6 @@ const navigation = [
 function WorkspaceSelector() {
   const {
     memberships,
-    selectedClientId,
     loading,
     error,
     selectClient,
@@ -68,7 +67,7 @@ function WorkspaceSelector() {
       </label>
       {platformAdmin ? (
         <Select
-          value={selectedClientId ?? ""}
+          value={selectedMembership?.name ?? ""}
           onValueChange={(value) => {
             if (typeof value === "string" && value) selectClient(value);
           }}

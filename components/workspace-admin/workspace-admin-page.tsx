@@ -50,7 +50,17 @@ function errorMessage(error: unknown): string {
     const data = error.response?.data;
 
     if (status === 401) return "Your session has expired. Please sign in again.";
-    if (status === 403) return "Workspace administrator permission is required for this operation.";
+
+    if (data && typeof data === "object") {
+      const detail = (data as Record<string, unknown>).detail;
+      if (status === 403 && typeof detail === "string" && detail.trim()) {
+        return detail;
+      }
+    }
+
+    if (status === 403) {
+      return "Workspace administrator permission is required for this operation.";
+    }
 
     if (data && typeof data === "object") {
       const messages = Object.entries(data as Record<string, unknown>)
