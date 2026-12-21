@@ -133,7 +133,7 @@ export function ClientProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (pathname === "/login") {
-      // Clear external tenant-scoped state across the authentication boundary.
+      // Clear tenant-scoped state across the authentication boundary.
       queryClient.clear();
       selectedClientIdRef.current = null;
       window.localStorage.removeItem(STORAGE_KEY);
@@ -189,4 +189,24 @@ export function useClientContext() {
     throw new Error("useClientContext must be used within ClientProvider.");
   }
   return context;
+}
+
+
+/**
+ * Remount the provider when crossing the login boundary so stale workspace
+ * state cannot enable dashboard queries before access is reinitialized.
+ */
+export function ClientProviderBoundary({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const boundaryKey = pathname === "/login" ? "login" : "authenticated";
+
+  return (
+    <ClientProvider key={boundaryKey}>
+      {children}
+    </ClientProvider>
+  );
 }

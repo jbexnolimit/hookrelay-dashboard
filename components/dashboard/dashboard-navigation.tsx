@@ -32,12 +32,14 @@ import {
   ShieldCheck,
   Users,
   KeyRound,
+  FlaskConical,
 } from "lucide-react";
 
 const navigation = [
   { label: "Overview", href: "/", icon: LayoutDashboard },
   { label: "Deliveries", href: "/deliveries", icon: Activity },
   { label: "Events", href: "/events", icon: Radio },
+  { label: "Scenario Lab", href: "/scenario-lab", icon: FlaskConical },
   { label: "Endpoints", href: "/endpoints", icon: Webhook },
   { label: "Analytics", href: "/analytics", icon: Zap },
   { label: "Team", href: "/team", icon: Users },

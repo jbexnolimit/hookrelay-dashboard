@@ -182,6 +182,8 @@ function buildOperationalSignals(
       title: critical ? "Worker health needs attention" : "Worker health is not confirmed",
       detail: `${health.infrastructure.active_worker_instances} active of ${health.infrastructure.known_worker_instances} known worker instances. Reported status: ${workerStatus}.`,
       value: workerStatus,
+      actionHref: "#worker-kafka-diagnostics",
+      actionLabel: "View diagnostics",
     });
   }
 
@@ -195,6 +197,8 @@ function buildOperationalSignals(
         ? "Kafka metrics are missing or older than the configured freshness window."
         : `Reported Kafka status: ${kafkaStatus}.`,
       value: kafkaStatus,
+      actionHref: "#worker-kafka-diagnostics",
+      actionLabel: "View diagnostics",
     });
   }
 
@@ -203,8 +207,10 @@ function buildOperationalSignals(
       id: "stale-processing",
       severity: "warning",
       title: "Stale-processing candidates detected",
-      detail: "These deliveries exceeded the configured processing threshold; this is a diagnostic signal, not proof they are permanently stuck.",
+      detail: "These deliveries exceeded the configured processing threshold; this is a diagnostic signal, not proof they are permanently stuck. The processing view includes all processing deliveries, not only stale candidates.",
       value: number(deliveries.stale_processing_candidates),
+      actionHref: "/deliveries?status=processing",
+      actionLabel: "Review processing deliveries",
     });
   }
 
@@ -213,8 +219,10 @@ function buildOperationalSignals(
       id: "due-retries",
       severity: "warning",
       title: "Deliveries are due for retry",
-      detail: "Check worker activity and retry progress if this count persists.",
+      detail: "Check worker activity and retry progress if this count persists. The link filters the selected workspace; this count is platform-wide.",
       value: number(deliveries.due_for_retry),
+      actionHref: "/deliveries?diagnostic=due_retry",
+      actionLabel: "Inspect selected workspace",
     });
   }
 
@@ -223,8 +231,10 @@ function buildOperationalSignals(
       id: "missing-retry-time",
       severity: "warning",
       title: "Queued deliveries have no retry timestamp",
-      detail: "Review these records to determine why their retry schedule is missing.",
+      detail: "Review these records to determine why their retry schedule is missing. The link filters the selected workspace; this count is platform-wide.",
       value: number(deliveries.missing_retry_timestamp),
+      actionHref: "/deliveries?diagnostic=missing_retry_timestamp",
+      actionLabel: "Inspect selected workspace",
     });
   }
 
@@ -253,7 +263,7 @@ function buildOperationalSignals(
       title: "Failed delivery attempts in the last 24 hours",
       detail: "This is a platform-wide activity count, not a count of currently failed deliveries. Use the selected workspace's delivery list to inspect individual errors and attempt history.",
       value: number(failedAttempts),
-      actionHref: "/deliveries",
+      actionHref: "/deliveries?status=failed",
       actionLabel: "Inspect selected workspace",
     });
   }
@@ -510,7 +520,7 @@ export function ControlRoomPage() {
                 </div>
 
                 <div className="grid gap-4 xl:grid-cols-2">
-                  <Card>
+                  <Card id="worker-kafka-diagnostics" className="scroll-mt-6">
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2 text-base">
                         <Server className="size-4" /> Worker and Kafka

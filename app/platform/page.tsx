@@ -29,6 +29,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api/client";
 import { PlatformHealthPanel } from "@/components/platform/platform-health-panel";
@@ -143,6 +150,7 @@ export default function PlatformPage() {
   const [clientNo, setClientNo] = useState("");
   const [clientName, setClientName] = useState("");
   const [clientEmail, setClientEmail] = useState("");
+  const [createClientOpen, setCreateClientOpen] = useState(false);
   const [userId, setUserId] = useState("");
   const [role, setRole] = useState<Membership["role"]>("viewer");
   const [credentialName, setCredentialName] = useState("");
@@ -245,6 +253,7 @@ export default function PlatformPage() {
       setClientNo("");
       setClientName("");
       setClientEmail("");
+      setCreateClientOpen(false);
       setNotice("Client created.");
     } catch (cause) {
       setError(errorMessage(cause));
@@ -514,39 +523,113 @@ export default function PlatformPage() {
                     </div>
                   )}
 
-                  <div className="border-t border-border/60 pt-4">
-                    <h3 className="mb-3 text-sm font-semibold">Create client</h3>
-                    <form onSubmit={createClient} className="grid gap-3 sm:grid-cols-2">
-                      <Input
-                        aria-label="Client number"
-                        placeholder="Client number (e.g. acme)"
-                        value={clientNo}
-                        onChange={(event) => setClientNo(event.target.value)}
-                        maxLength={50}
-                        required
-                      />
-                      <Input
-                        aria-label="Client name"
-                        placeholder="Client name"
-                        value={clientName}
-                        onChange={(event) => setClientName(event.target.value)}
-                        maxLength={150}
-                        required
-                      />
-                      <Input
-                        aria-label="Client email"
-                        type="email"
-                        placeholder="Contact email"
-                        value={clientEmail}
-                        onChange={(event) => setClientEmail(event.target.value)}
-                        className="sm:col-span-2"
-                        required
-                      />
-                      <Button type="submit" disabled={busy} className="sm:col-span-2">
-                        <Plus className="mr-2 size-4" /> Create client
-                      </Button>
-                    </form>
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
+                    <div>
+                      <h3 className="text-sm font-semibold">Client workspaces</h3>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Create a separate workspace for a client or integration.
+                      </p>
+                    </div>
+                    <Button onClick={() => {
+                      setError("");
+                      setCreateClientOpen(true);
+                    }}>
+                      <Plus className="mr-2 size-4" />
+                      Create client
+                    </Button>
                   </div>
+
+                  <Sheet open={createClientOpen} onOpenChange={setCreateClientOpen}>
+                    <SheetContent className="w-full gap-0 overflow-y-auto p-0 sm:max-w-lg">
+                      <SheetHeader className="border-b border-border/60 p-6 pr-14">
+                        <div className="mb-3 flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                          <Building2 className="size-5" />
+                        </div>
+                        <SheetTitle className="text-lg font-semibold tracking-tight">
+                          Create a client workspace
+                        </SheetTitle>
+                        <SheetDescription>
+                          Set up a workspace to manage its access, integrations, and credentials.
+                        </SheetDescription>
+                      </SheetHeader>
+
+                      <form onSubmit={createClient} className="flex flex-1 flex-col gap-5 p-6">
+                        <div className="space-y-1.5">
+                          <label htmlFor="new-client-number" className="text-sm font-medium">
+                            Client number
+                          </label>
+                          <Input
+                            id="new-client-number"
+                            placeholder="e.g. acme"
+                            value={clientNo}
+                            onChange={(event) => setClientNo(event.target.value)}
+                            maxLength={50}
+                            autoComplete="off"
+                            required
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            A unique identifier for this workspace.
+                          </p>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label htmlFor="new-client-name" className="text-sm font-medium">
+                            Client name
+                          </label>
+                          <Input
+                            id="new-client-name"
+                            placeholder="e.g. Acme Corporation"
+                            value={clientName}
+                            onChange={(event) => setClientName(event.target.value)}
+                            maxLength={150}
+                            autoComplete="organization"
+                            required
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label htmlFor="new-client-email" className="text-sm font-medium">
+                            Contact email
+                          </label>
+                          <Input
+                            id="new-client-email"
+                            type="email"
+                            placeholder="team@example.com"
+                            value={clientEmail}
+                            onChange={(event) => setClientEmail(event.target.value)}
+                            autoComplete="email"
+                            required
+                          />
+                        </div>
+
+                        {error && (
+                          <div role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
+                            <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
+                            <p>{error}</p>
+                          </div>
+                        )}
+
+                        <div className="mt-auto flex flex-col-reverse gap-2 border-t border-border/60 pt-5 sm:flex-row sm:justify-end">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => setCreateClientOpen(false)}
+                          >
+                            Cancel
+                          </Button>
+                          <Button type="submit" disabled={busy}>
+                            {busy ? (
+                              <LoaderCircle className="mr-2 size-4 animate-spin" />
+                            ) : (
+                              <Plus className="mr-2 size-4" />
+                            )}
+                            {busy ? "Creating workspace…" : "Create workspace"}
+                          </Button>
+                        </div>
+                      </form>
+                    </SheetContent>
+                  </Sheet>
                 </CardContent>
               </Card>
               </TabsContent>

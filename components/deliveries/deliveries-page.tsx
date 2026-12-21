@@ -6,6 +6,7 @@ import { DashboardNavigation, MobileDashboardDrawer } from "@/components/dashboa
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Check,
   ChevronLeft,
@@ -322,8 +323,26 @@ function AttemptResultBadge({ result }: { result: string }) {
 export function DeliveriesPage() {
   const { selectedClientId, loading: workspaceLoading } = useClientContext();
   const queryClient = useQueryClient();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedStatus = searchParams.get("status")?.toLowerCase();
+  const validStatuses = [
+    "all",
+    "delivered",
+    "queued",
+    "pending",
+    "processing",
+    "failed",
+  ];
+  const statusFilter = validStatuses.includes(requestedStatus ?? "")
+    ? requestedStatus!
+    : "all";
+  const requestedDiagnostic = searchParams.get("diagnostic")?.toLowerCase();
+  const validDiagnostics = ["due_retry", "missing_retry_timestamp"];
+  const diagnosticFilter = validDiagnostics.includes(requestedDiagnostic ?? "")
+    ? requestedDiagnostic!
+    : "all";
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedDeliveryId, setSelectedDeliveryId] = useState<number | null>(
     null,
@@ -367,6 +386,15 @@ export function DeliveriesPage() {
     return () => window.clearInterval(interval);
   }, [selectedDeliveryStatus, selectedNextRetryAt]);
 
+  useEffect(() => {
+    if (diagnosticFilter !== "due_retry") {
+      return;
+    }
+
+    const interval = window.setInterval(() => setClockNow(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, [diagnosticFilter]);
+
   const retryMutation = useMutation({
     mutationFn: ({
       deliveryId,
@@ -401,11 +429,26 @@ export function DeliveriesPage() {
 
   const filteredDeliveries = useMemo(() => {
     const term = search.trim().toLowerCase();
+    const now = clockNow;
 
     return deliveries.filter((delivery) => {
       const matchesStatus =
         statusFilter === "all" ||
         delivery.status.toLowerCase() === statusFilter;
+
+      const retryTimestamp = delivery.next_retry_at
+        ? Date.parse(delivery.next_retry_at)
+        : Number.NaN;
+
+      const matchesDiagnostic =
+        diagnosticFilter === "all" ||
+        (diagnosticFilter === "due_retry" &&
+          delivery.status.toLowerCase() === "queued" &&
+          Number.isFinite(retryTimestamp) &&
+          retryTimestamp <= now) ||
+        (diagnosticFilter === "missing_retry_timestamp" &&
+          delivery.status.toLowerCase() === "queued" &&
+          delivery.next_retry_at === null);
 
       const matchesSearch =
         !term ||
@@ -415,9 +458,9 @@ export function DeliveriesPage() {
         delivery.endpoint_slug.toLowerCase().includes(term) ||
         String(delivery.event).includes(term);
 
-      return matchesStatus && matchesSearch;
+      return matchesStatus && matchesDiagnostic && matchesSearch;
     });
-  }, [deliveries, search, statusFilter]);
+  }, [deliveries, search, statusFilter, diagnosticFilter, clockNow]);
 
   const totalPages = Math.max(
     1,
@@ -589,7 +632,20 @@ export function DeliveriesPage() {
                   aria-label="Filter deliveries by status"
                   value={statusFilter}
                   onChange={(event) => {
-                    setStatusFilter(event.target.value);
+                    const nextStatus = event.target.value;
+                    const params = new URLSearchParams(searchParams.toString());
+
+                    if (nextStatus === "all") {
+                      params.delete("status");
+                    } else {
+                      params.set("status", nextStatus);
+                    }
+
+                    const query = params.toString();
+                    router.replace(
+                      query ? `/deliveries?${query}` : "/deliveries",
+                      { scroll: false },
+                    );
                     setCurrentPage(1);
                   }}
                   className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
@@ -600,6 +656,35 @@ export function DeliveriesPage() {
                   <option value="pending">Pending</option>
                   <option value="processing">Processing</option>
                   <option value="failed">Failed</option>
+                </select>
+
+                <select
+                  aria-label="Filter deliveries by diagnostic"
+                  value={diagnosticFilter}
+                  onChange={(event) => {
+                    const nextDiagnostic = event.target.value;
+                    const params = new URLSearchParams(searchParams.toString());
+
+                    if (nextDiagnostic === "all") {
+                      params.delete("diagnostic");
+                    } else {
+                      params.set("diagnostic", nextDiagnostic);
+                    }
+
+                    const query = params.toString();
+                    router.replace(
+                      query ? `/deliveries?${query}` : "/deliveries",
+                      { scroll: false },
+                    );
+                    setCurrentPage(1);
+                  }}
+                  className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
+                >
+                  <option value="all">All diagnostics</option>
+                  <option value="due_retry">Due for retry</option>
+                  <option value="missing_retry_timestamp">
+                    Missing retry timestamp
+                  </option>
                 </select>
               </div>
 
