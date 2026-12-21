@@ -5,12 +5,15 @@ import { useClientContext } from "@/components/providers/client-provider";
 import { DashboardNavigation, MobileDashboardDrawer } from "@/components/dashboard/dashboard-navigation";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   RefreshCw,
   Search,
+  Stethoscope,
   Webhook,
 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -43,6 +46,188 @@ import {
 } from "@/components/ui/sheet";
 
 const PAGE_SIZE = 10;
+
+function formatCountdown(totalSeconds: number): string {
+  const seconds = Math.max(0, totalSeconds);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainingSeconds = seconds % 60;
+
+  if (hours > 0) return `${hours}h ${minutes}m ${remainingSeconds}s`;
+  if (minutes > 0) return `${minutes}m ${remainingSeconds}s`;
+  return `${remainingSeconds}s`;
+}
+
+type DeliveryDiagnosis = {
+  title: string;
+  summary: string;
+  checks: string[];
+};
+
+function diagnoseDelivery(
+  status: string,
+  httpStatus: number | null,
+  error: string | null,
+): DeliveryDiagnosis {
+  const state = status.toLowerCase();
+  const errorText = (error ?? "").toLowerCase();
+
+  if (state === "delivered") {
+    return {
+      title: "Delivery succeeded",
+      summary: "HookRelay recorded this delivery as successful.",
+      checks: ["No action is needed unless the receiving system reports an issue."],
+    };
+  }
+
+  if (state === "queued") {
+    return {
+      title: "Waiting to be processed",
+      summary: "This delivery is queued; that alone does not indicate a failure.",
+      checks: [
+        "Check the next retry time, if one is scheduled.",
+        "If it remains queued unexpectedly, review worker and queue health in Platform.",
+      ],
+    };
+  }
+
+  if (state === "processing") {
+    return {
+      title: "Delivery is in progress",
+      summary: "The current status does not confirm that the attempt is stuck.",
+      checks: [
+        "Allow time for the request to finish.",
+        "If it remains processing unusually long, check worker health and queue telemetry.",
+      ],
+    };
+  }
+
+  if (httpStatus === 401 || httpStatus === 403) {
+    return {
+      title: "Authentication or permission rejected",
+      summary: `The destination returned HTTP ${httpStatus}. Its authentication or authorization rules may have rejected the request.`,
+      checks: [
+        "Verify the destination's expected authentication method and credentials.",
+        "Check endpoint permissions and any IP allowlists.",
+        "Confirm the receiver expects the headers HookRelay sends.",
+      ],
+    };
+  }
+
+  if (httpStatus === 404 || httpStatus === 410) {
+    return {
+      title: "Destination route may be unavailable",
+      summary: `The destination returned HTTP ${httpStatus}, which can indicate a missing or retired route.`,
+      checks: [
+        "Verify the endpoint URL and path.",
+        "Confirm the receiver's route is deployed and accepts this HTTP method.",
+      ],
+    };
+  }
+
+  if (httpStatus === 408 || httpStatus === 504) {
+    return {
+      title: "Request timed out",
+      summary: `The latest recorded HTTP status is ${httpStatus}. The destination or an intermediary may not have responded in time.`,
+      checks: [
+        "Check destination latency and service health.",
+        "Review response-time trends and any proxy or gateway timeout limits.",
+      ],
+    };
+  }
+
+  if (httpStatus === 409) {
+    return {
+      title: "Destination reported a conflict",
+      summary: "HTTP 409 often means the request conflicts with the receiver's current state.",
+      checks: [
+        "Check the receiver's response details for the specific conflict.",
+        "Verify idempotency and duplicate-event handling on the receiving side.",
+      ],
+    };
+  }
+
+  if ([413, 415, 422].includes(httpStatus ?? 0)) {
+    return {
+      title: "Destination rejected the request format",
+      summary: `HTTP ${httpStatus} can indicate a payload-size, content-type, or validation problem.`,
+      checks: [
+        "Check the receiver's expected content type and payload schema.",
+        "Review payload-size limits and required fields.",
+      ],
+    };
+  }
+
+  if (httpStatus === 429) {
+    return {
+      title: "Destination rate limit reached",
+      summary: "The receiver returned HTTP 429, indicating that it is limiting requests.",
+      checks: [
+        "Check the receiver's rate-limit policy and response headers.",
+        "Review retry timing and whether delivery volume should be reduced.",
+      ],
+    };
+  }
+
+  if (httpStatus !== null && httpStatus >= 500 && httpStatus <= 599) {
+    return {
+      title: "Destination or gateway returned a server error",
+      summary: `The latest recorded response was HTTP ${httpStatus}. The receiver or an intermediary may be experiencing problems.`,
+      checks: [
+        "Check the receiving service and any proxy or gateway logs.",
+        "Review the attempt timestamp and response time.",
+        "Retry only when appropriate for the receiver and event.",
+      ],
+    };
+  }
+
+  if (httpStatus !== null && httpStatus >= 400 && httpStatus <= 499) {
+    return {
+      title: "Destination rejected the request",
+      summary: `The receiver returned HTTP ${httpStatus}. Check its request requirements and response details.`,
+      checks: [
+        "Verify the endpoint configuration and expected request format.",
+        "Review the attempt's response details for receiver-specific guidance.",
+      ],
+    };
+  }
+
+  if (
+    /dns|resolve host|name resolution|connection refused|connection reset|connect timeout|timed? out|tls|ssl|certificate|network unreachable|no route to host/.test(errorText)
+  ) {
+    return {
+      title: "Possible connection or transport issue",
+      summary: "The recorded error resembles a network, DNS, or TLS problem; the exact cause is not confirmed.",
+      checks: [
+        "Verify the destination hostname resolves from the worker environment.",
+        "Check network reachability, TLS certificates, and destination availability.",
+        "Review worker logs around the attempt timestamp.",
+      ],
+    };
+  }
+
+  if (httpStatus === null) {
+    return {
+      title: "No HTTP response recorded",
+      summary: "HookRelay has no HTTP status for the latest delivery result. The receiver may not have returned a response, or the failure may have occurred earlier.",
+      checks: [
+        "Review the attempt error and worker logs for connection details.",
+        "Check DNS, network access, TLS, and destination availability.",
+        "Confirm the endpoint URL is correct.",
+      ],
+    };
+  }
+
+  return {
+    title: "Review the latest attempt",
+    summary: "There is not enough evidence to identify a specific cause automatically.",
+    checks: [
+      "Review the HTTP status and attempt timestamp.",
+      "Inspect the attempt details for receiver-specific clues.",
+      "Check destination and worker logs before retrying.",
+    ],
+  };
+}
 
 function formatTimestamp(value: string | null) {
   if (!value) return "—";
@@ -143,6 +328,11 @@ export function DeliveriesPage() {
   const [selectedDeliveryId, setSelectedDeliveryId] = useState<number | null>(
     null,
   );
+  const [diagnosticCopied, setDiagnosticCopied] = useState(false);
+  const [retryConfirmationId, setRetryConfirmationId] = useState<number | null>(
+    null,
+  );
+  const [clockNow, setClockNow] = useState(0);
 
   const deliveriesQuery = useQuery({
     queryKey: ["deliveries", selectedClientId],
@@ -161,6 +351,21 @@ export function DeliveriesPage() {
     queryFn: () => getDeliveryAttempts(selectedDeliveryId!),
     enabled: !workspaceLoading && selectedClientId !== null && selectedDeliveryId !== null,
   });
+
+  const selectedDeliveryStatus = selectedDeliveryQuery.data?.status;
+  const selectedNextRetryAt = selectedDeliveryQuery.data?.next_retry_at;
+
+  useEffect(() => {
+    if (
+      selectedDeliveryStatus?.toLowerCase() !== "queued" ||
+      !selectedNextRetryAt
+    ) {
+      return;
+    }
+
+    const interval = window.setInterval(() => setClockNow(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, [selectedDeliveryStatus, selectedNextRetryAt]);
 
   const retryMutation = useMutation({
     mutationFn: ({
@@ -227,6 +432,39 @@ export function DeliveriesPage() {
   );
 
   const delivery = selectedDeliveryQuery.data;
+  const diagnosis = delivery
+    ? diagnoseDelivery(
+        delivery.status,
+        delivery.last_http_status,
+        delivery.last_error,
+      )
+    : null;
+
+  async function copyDiagnosticSummary() {
+    if (!delivery || !diagnosis) return;
+
+    const summary = [
+      `HookRelay delivery #${delivery.id}`,
+      `Status: ${delivery.status}`,
+      `Endpoint: ${delivery.endpoint_name} (${delivery.endpoint_slug})`,
+      `Event: ${delivery.event_type} (#${delivery.event})`,
+      `Attempts: ${delivery.attempt_count} / ${delivery.max_attempts}`,
+      `HTTP status: ${formatHttpStatus(delivery.last_http_status)}`,
+      `Created: ${formatTimestamp(delivery.created_at)}`,
+      `Last attempt: ${formatTimestamp(delivery.last_attempt_at)}`,
+      `Diagnosis: ${diagnosis.title}`,
+      diagnosis.summary,
+      "Suggested checks:",
+      ...diagnosis.checks.map((check) => `- ${check}`),
+    ].join("\n");
+
+    try {
+      await navigator.clipboard.writeText(summary);
+      setDiagnosticCopied(true);
+    } catch {
+      setDiagnosticCopied(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -419,11 +657,13 @@ export function DeliveriesPage() {
                             tabIndex={0}
                             onClick={() => {
                               setSelectedDeliveryId(item.id);
+                              setRetryConfirmationId(null);
                               retryMutation.reset();
                             }}
                             onKeyDown={(event) => {
                               if (event.key === "Enter") {
                                 setSelectedDeliveryId(item.id);
+                                setRetryConfirmationId(null);
                                 retryMutation.reset();
                               }
                             }}
@@ -524,6 +764,7 @@ export function DeliveriesPage() {
         onOpenChange={(open) => {
           if (!open) {
             setSelectedDeliveryId(null);
+            setRetryConfirmationId(null);
             retryMutation.reset();
           }
         }}
@@ -604,13 +845,43 @@ export function DeliveriesPage() {
                       {delivery.endpoint_slug}
                     </p>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-xs text-muted-foreground">Attempts</p>
-                    <p className="mt-1 font-medium">
+                    <p className="mt-1 font-medium tabular-nums">
                       {delivery.attempt_count} / {delivery.max_attempts}
                     </p>
-                    <p className="text-xs text-muted-foreground">
-                      Maximum delivery attempts
+                    <div
+                      className="mt-2 h-2 overflow-hidden rounded-full bg-muted"
+                      role="progressbar"
+                      aria-label="Automatic delivery attempts used"
+                      aria-valuemin={0}
+                      aria-valuemax={Math.max(1, delivery.max_attempts)}
+                      aria-valuenow={Math.min(
+                        delivery.attempt_count,
+                        Math.max(1, delivery.max_attempts),
+                      )}
+                    >
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          delivery.attempt_count >= delivery.max_attempts
+                            ? "bg-destructive"
+                            : "bg-primary"
+                        }`}
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.max(
+                              0,
+                              (delivery.attempt_count /
+                                Math.max(1, delivery.max_attempts)) *
+                                100,
+                            ),
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Automatic attempt limit
                     </p>
                   </div>
                   <div>
@@ -636,7 +907,17 @@ export function DeliveriesPage() {
                     <p className="font-medium">Waiting for delivery</p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {delivery.next_retry_at
-                        ? `Next automatic retry scheduled for ${formatTimestamp(delivery.next_retry_at)}.`
+                        ? clockNow === 0
+                          ? `Next automatic retry scheduled for ${formatTimestamp(delivery.next_retry_at)}.`
+                          : Date.parse(delivery.next_retry_at) > clockNow
+                            ? `Next automatic retry in ${formatCountdown(
+                                Math.ceil(
+                                  (Date.parse(delivery.next_retry_at) -
+                                    clockNow) /
+                                    1000,
+                                ),
+                              )}. Scheduled for ${formatTimestamp(delivery.next_retry_at)}.`
+                            : `Retry time reached (${formatTimestamp(delivery.next_retry_at)}). Waiting for the scheduler or worker to process it.`
                         : "This delivery is queued and waiting to be processed."}
                     </p>
                   </div>
@@ -662,38 +943,84 @@ export function DeliveriesPage() {
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={!selectedClientId || retryMutation.isPending}
-                      onClick={() => {
-  if (!selectedClientId) return;
-  retryMutation.mutate({ deliveryId: delivery.id, clientId: selectedClientId });
-}}
-                      className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <RefreshCw
-                        className={`size-4 ${
-                          retryMutation.isPending ? "animate-spin" : ""
-                        }`}
-                      />
-                      {retryMutation.isPending
-                        ? "Queuing retry..."
-                        : "Retry delivery"}
-                    </button>
-
-                    {retryMutation.isSuccess && (
-                      <p className="text-sm text-emerald-700">
-                        {retryMutation.data.message}
-                      </p>
+                    {retryConfirmationId === delivery.id ? (
+                      <div className="space-y-3 rounded-lg bg-muted/60 p-3">
+                        <p className="text-sm font-medium">
+                          Queue a new attempt for delivery #{delivery.id}?
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          This sends the delivery back for processing. Make sure
+                          the receiver can safely handle a repeated event.
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={!selectedClientId || retryMutation.isPending}
+                            onClick={() => {
+                              if (!selectedClientId || retryMutation.isPending) {
+                                return;
+                              }
+                              retryMutation.mutate({
+                                deliveryId: delivery.id,
+                                clientId: selectedClientId,
+                              });
+                              setRetryConfirmationId(null);
+                            }}
+                            className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <RefreshCw
+                              className={`size-4 ${
+                                retryMutation.isPending ? "animate-spin" : ""
+                              }`}
+                            />
+                            Confirm retry
+                          </button>
+                          <button
+                            type="button"
+                            disabled={retryMutation.isPending}
+                            onClick={() => setRetryConfirmationId(null)}
+                            className="rounded-md border px-4 py-2 text-sm font-medium disabled:opacity-50"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={
+                          !selectedClientId ||
+                          retryMutation.isPending ||
+                          retryMutation.variables?.deliveryId === delivery.id &&
+                            retryMutation.isPending
+                        }
+                        onClick={() => setRetryConfirmationId(delivery.id)}
+                        className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <RefreshCw
+                          className={`size-4 ${
+                            retryMutation.isPending ? "animate-spin" : ""
+                          }`}
+                        />
+                        Retry delivery
+                      </button>
                     )}
 
-                    {retryMutation.isError && (
-                      <p className="text-sm text-destructive">
-                        {retryMutation.error instanceof Error
-                          ? retryMutation.error.message
-                          : "Could not queue the retry. Please try again."}
-                      </p>
-                    )}
+                    {retryMutation.isSuccess &&
+                      retryMutation.variables?.deliveryId === delivery.id && (
+                        <p className="text-sm text-emerald-700" role="status">
+                          {retryMutation.data.message}
+                        </p>
+                      )}
+
+                    {retryMutation.isError &&
+                      retryMutation.variables?.deliveryId === delivery.id && (
+                        <p className="text-sm text-destructive" role="alert">
+                          {retryMutation.error instanceof Error
+                            ? retryMutation.error.message
+                            : "Could not queue the retry. Please try again."}
+                        </p>
+                      )}
                   </div>
                 )}
 
@@ -704,6 +1031,61 @@ export function DeliveriesPage() {
                       {delivery.last_error}
                     </p>
                   </div>
+                )}
+                {diagnosis && (
+                  <section className="space-y-3 rounded-xl border bg-card p-4">
+                    <div className="flex items-start gap-3">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted">
+                        <Stethoscope className="size-4 text-muted-foreground" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-sm font-semibold">Delivery Doctor</h3>
+                          <span className="text-xs text-muted-foreground">
+                            Rule-based guidance
+                          </span>
+                        </div>
+                        <p className="mt-2 text-sm font-medium">{diagnosis.title}</p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          {diagnosis.summary}
+                        </p>
+                      </div>
+                    </div>
+
+                    <details className="group rounded-lg border px-3 py-2">
+                      <summary className="cursor-pointer text-sm font-medium">
+                        Suggested checks ({diagnosis.checks.length})
+                      </summary>
+                      <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+                        {diagnosis.checks.map((check) => (
+                          <li key={check}>{check}</li>
+                        ))}
+                      </ul>
+                    </details>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => void copyDiagnosticSummary()}
+                        className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-medium transition-colors hover:bg-muted"
+                      >
+                        {diagnosticCopied ? (
+                          <Check className="size-3.5" />
+                        ) : (
+                          <Copy className="size-3.5" />
+                        )}
+                        {diagnosticCopied ? "Summary copied" : "Copy diagnostic summary"}
+                      </button>
+                      <p className="text-xs text-muted-foreground">
+                        Copies metadata and guidance only, not raw errors or response bodies.
+                      </p>
+                    </div>
+                    {!diagnosticCopied && (
+                      <p className="sr-only" role="status" aria-live="polite">
+                        Diagnostic summary has not been copied.
+                      </p>
+                    )}
+                  </section>
                 )}
               </section>
 
