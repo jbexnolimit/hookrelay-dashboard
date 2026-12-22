@@ -122,10 +122,16 @@ export function DashboardOverview() {
   const retryMutation = useMutation({
     mutationFn: ({
       deliveryId,
+      clientId,
     }: {
       deliveryId: number;
       clientId: string | null;
-    }) => retryDelivery(deliveryId),
+    }) => {
+      if (!clientId) {
+        throw new Error("Select a workspace before retrying this delivery.");
+      }
+      return retryDelivery(deliveryId, clientId);
+    },
     onSuccess: async (result, variables) => {
       const { deliveryId, clientId } = variables;
       if (!clientId) return;
@@ -840,17 +846,30 @@ export function DashboardOverview() {
                                   Manual retry
                                 </h4>
                                 <p className="mt-1 text-xs text-muted-foreground">
-                                  Queue this failed delivery for another attempt.
+                                  {delivery.attempt_count >= delivery.max_attempts
+                                    ? `Retry limit reached (${delivery.attempt_count} / ${delivery.max_attempts}). This delivery cannot be retried manually.`
+                                    : "Queue this failed delivery for another attempt."}
                                 </p>
                               </div>
 
                               <button
                                 type="button"
-                                disabled={!selectedClientId || retryMutation.isPending}
+                                disabled={
+                                  !selectedClientId ||
+                                  retryMutation.isPending ||
+                                  delivery.attempt_count >= delivery.max_attempts
+                                }
                                 onClick={() => {
-  if (!selectedClientId) return;
-  retryMutation.mutate({ deliveryId: delivery.id, clientId: selectedClientId });
-}}
+                                  if (
+                                    !selectedClientId ||
+                                    retryMutation.isPending ||
+                                    delivery.attempt_count >= delivery.max_attempts
+                                  ) return;
+                                  retryMutation.mutate({
+                                    deliveryId: delivery.id,
+                                    clientId: selectedClientId,
+                                  });
+                                }}
                                 className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                               >
                                 <RefreshCw
@@ -858,18 +877,22 @@ export function DashboardOverview() {
                                     retryMutation.isPending ? "animate-spin" : ""
                                   }`}
                                 />
-                                {retryMutation.isPending
-                                  ? "Queuing retry..."
-                                  : "Retry delivery"}
+                                {delivery.attempt_count >= delivery.max_attempts
+                                  ? "Retry limit reached"
+                                  : retryMutation.isPending
+                                    ? "Queuing retry..."
+                                    : "Retry delivery"}
                               </button>
 
-                              {retryMutation.isSuccess && (
+                              {retryMutation.isSuccess &&
+                                retryMutation.variables?.deliveryId === delivery.id && (
                                 <p className="text-sm text-emerald-700">
                                   {retryMutation.data.message}
                                 </p>
                               )}
 
-                              {retryMutation.isError && (
+                              {retryMutation.isError &&
+                                retryMutation.variables?.deliveryId === delivery.id && (
                                 <p className="text-sm text-destructive">
                                   {retryMutation.error instanceof Error
                                     ? retryMutation.error.message

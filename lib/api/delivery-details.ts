@@ -23,9 +23,12 @@ export async function getDeliveryAttempts(
 
 export async function retryDelivery(
   id: number,
+  clientId: string,
 ): Promise<RetryDeliveryResponse> {
   const { data } = await api.post<RetryDeliveryResponse>(
     `/deliveries/${id}/retry/`,
+    undefined,
+    { headers: { "X-HookRelay-Client": clientId } },
   );
   return data;
 }

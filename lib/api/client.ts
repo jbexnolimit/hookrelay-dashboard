@@ -11,7 +11,11 @@ export const api = axios.create({
 });
 api.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {
-    const clientId = window.localStorage.getItem(SELECTED_CLIENT_KEY);
+    const explicitClientId = config.headers.get("X-HookRelay-Client");
+    const clientId =
+      typeof explicitClientId === "string"
+        ? explicitClientId
+        : window.localStorage.getItem(SELECTED_CLIENT_KEY);
     const validUuid =
       clientId &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientId);
