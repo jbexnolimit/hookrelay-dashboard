@@ -49,7 +49,7 @@ const navigation = [
 ];
 
 
-function WorkspaceSelector() {
+export function WorkspaceSelector({ compact = false }: { compact?: boolean } = {}) {
   const {
     memberships,
     loading,
@@ -61,8 +61,8 @@ function WorkspaceSelector() {
   } = useClientContext();
 
   return (
-    <div className="space-y-2 px-3 pb-4">
-      <label className="block text-xs font-medium text-muted-foreground">
+    <div className={compact ? "flex min-w-0 items-center gap-2" : "space-y-2 px-3 pb-4"}>
+      <label className={compact ? "hidden whitespace-nowrap text-xs font-medium text-muted-foreground xl:block" : "block text-xs font-medium text-muted-foreground"}>
         Active workspace
       </label>
       {platformAdmin ? (
@@ -73,7 +73,7 @@ function WorkspaceSelector() {
           }}
           disabled={loading || memberships.length === 0}
         >
-          <SelectTrigger className="w-full" aria-label="Active workspace">
+          <SelectTrigger className={compact ? "w-36 sm:w-44 xl:w-52" : "w-full"} aria-label="Active workspace">
             <SelectValue placeholder={loading ? "Loading workspaces…" : "Select workspace"} />
           </SelectTrigger>
           <SelectContent>
@@ -85,7 +85,7 @@ function WorkspaceSelector() {
           </SelectContent>
         </Select>
       ) : (
-        <div className="rounded-md border border-border/60 px-3 py-2 text-sm">
+        <div className={compact ? "max-w-52 truncate rounded-md border border-border/60 px-3 py-2 text-sm" : "rounded-md border border-border/60 px-3 py-2 text-sm"}>
           {loading ? "Loading workspace…" : selectedMembership?.name ?? "No workspace assigned"}
         </div>
       )}
@@ -175,17 +175,6 @@ export function DashboardNavigation() {
 
   return (
     <div className="px-4 py-5">
-      {pathname === "/" && (
-        <>
-          <div className="mb-3 px-3">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Workspace
-            </p>
-          </div>
-          <WorkspaceSelector />
-        </>
-      )}
-
       <nav className="space-y-1">
         {visibleNavigation.map((item) => {
           const Icon = item.icon;
@@ -212,6 +201,39 @@ export function DashboardNavigation() {
         <LogoutButton />
       </div>
     </div>
+  );
+}
+
+
+export function DashboardSidebar({
+  fixed = false,
+  footer,
+}: {
+  fixed?: boolean;
+  footer?: React.ReactNode;
+}) {
+  return (
+    <aside
+      className={
+        fixed
+          ? "fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border/60 bg-background/75 backdrop-blur-xl lg:flex"
+          : "hidden w-64 shrink-0 flex-col border-r border-border/60 bg-card/40 lg:flex"
+      }
+    >
+      <div className="flex h-16 shrink-0 items-center gap-3 border-b border-border/60 px-6">
+        <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+          <Webhook className="size-5" />
+        </div>
+        <div className="min-w-0">
+          <p className="font-semibold tracking-tight">HookRelay</p>
+          <p className="text-xs text-muted-foreground">Delivery platform</p>
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <DashboardNavigation />
+      </div>
+      {footer ? <div className="mt-auto shrink-0">{footer}</div> : null}
+    </aside>
   );
 }
 
@@ -258,14 +280,10 @@ export function MobileDashboardDrawer() {
           </SheetHeader>
 
           <div className="px-4 py-5">
-            {pathname === "/" && (
-              <>
-                <p className="mb-3 px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  Workspace
-                </p>
-                <WorkspaceSelector />
-              </>
-            )}
+            <p className="mb-3 px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Workspace
+            </p>
+            <WorkspaceSelector />
 
             <nav aria-label="Mobile dashboard navigation" className="space-y-1">
               {visibleNavigation.map((item) => {

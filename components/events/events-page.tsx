@@ -1,7 +1,7 @@
 "use client";
 import { useClientContext } from "@/components/providers/client-provider";
-import { DashboardNavigation, MobileDashboardDrawer } from "@/components/dashboard/dashboard-navigation";
-import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { DashboardSidebar } from "@/components/dashboard/dashboard-navigation";
+import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -11,7 +11,6 @@ import {
   Radio,
   Search,
   Send,
-  Webhook,
 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
@@ -39,7 +38,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
   SheetContent,
@@ -253,37 +251,22 @@ export function EventsPage() {
 
   return (
     <div className="min-h-screen bg-muted/30">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border/60 bg-background/75 backdrop-blur-xl lg:flex">
-        <div className="flex h-16 items-center gap-3 px-6">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Webhook className="size-5" />
-          </div>
-          <div>
-            <p className="font-semibold tracking-tight">HookRelay</p>
-            <p className="text-xs text-muted-foreground">Delivery platform</p>
-          </div>
-        </div>
-
-        <Separator />
-
-        <DashboardNavigation />
-
-        <div className="mt-auto border-t px-6 py-4">
+      <DashboardSidebar
+        fixed
+        footer={
+          <div className="border-t px-6 py-4">
           <p className="text-xs text-muted-foreground">
             Webhook event history
           </p>
         </div>
-      </aside>
+        }
+      />
 
       <main className="min-h-screen lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border/60 bg-background/70 px-4 shadow-sm backdrop-blur-xl supports-[backdrop-filter]:bg-background/55 sm:px-6 lg:px-8">
-          <MobileDashboardDrawer />
-          <div>
-            <p className="text-sm font-medium">HookRelay</p>
-            <p className="text-xs text-muted-foreground">Events</p>
-          </div>
-          <ThemeToggle />
-        </header>
+        <DashboardHeader
+          title="Events"
+          description="Webhook event history"
+        />
 
         <div className="mx-auto w-full max-w-[1600px] space-y-6 p-4 sm:p-6 lg:p-8">
           <div>

@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import axios from "axios";
 import { Copy, Eye, EyeOff, KeyRound, LoaderCircle, Plus, RefreshCw, Users } from "lucide-react";
 
-import { DashboardNavigation, MobileDashboardDrawer } from "@/components/dashboard/dashboard-navigation";
+import { DashboardSidebar } from "@/components/dashboard/dashboard-navigation";
+import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { useClientContext } from "@/components/providers/client-provider";
-import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -386,7 +386,7 @@ export function WorkspaceAdminPage({ kind }: Props) {
     }
   }
 
-  if (accessLoading || (loading && !error)) {
+  if (accessLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center gap-2 text-sm text-muted-foreground">
         <LoaderCircle className="size-4 animate-spin" /> Loading workspace administration…
@@ -404,28 +404,16 @@ export function WorkspaceAdminPage({ kind }: Props) {
   const teamPage = kind === "team";
 
   return (
-    <div className="min-h-screen bg-background">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-border/60 bg-card lg:block">
-        <div className="border-b border-border/60 px-6 py-5">
-          <p className="text-lg font-semibold tracking-tight">HookRelay</p>
-          <p className="mt-1 text-xs text-muted-foreground">Workspace administration</p>
-        </div>
-        <DashboardNavigation />
-      </aside>
+    <div className="min-h-screen bg-muted/30">
+      <DashboardSidebar fixed />
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border/60 bg-background/90 px-4 backdrop-blur-md sm:px-6">
-          <div className="flex items-center gap-3">
-            <MobileDashboardDrawer />
-            <div>
-              <p className="text-sm font-semibold">{teamPage ? "Team & access" : "API credentials"}</p>
-              <p className="text-xs text-muted-foreground">{selectedMembership?.name ?? "Selected workspace"}</p>
-            </div>
-          </div>
-          <ThemeToggle />
-        </header>
+        <DashboardHeader
+          title={teamPage ? "Team & access" : "API credentials"}
+          description="Workspace access and credential management"
+        />
 
-        <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
+        <main className="mx-auto w-full max-w-[1600px] space-y-6 p-4 sm:p-6 lg:p-8">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h1 className="text-2xl font-semibold tracking-tight">

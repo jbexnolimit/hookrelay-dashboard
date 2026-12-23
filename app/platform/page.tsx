@@ -16,9 +16,10 @@ import {
   Building2,
 } from "lucide-react";
 
-import { DashboardNavigation, MobileDashboardDrawer } from "@/components/dashboard/dashboard-navigation";
+import { DashboardSidebar } from "@/components/dashboard/dashboard-navigation";
+import { DashboardHeader } from "@/components/dashboard/dashboard-header";
+import { DashboardContent } from "@/components/dashboard/dashboard-content";
 import { useClientContext } from "@/components/providers/client-provider";
-import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -426,25 +427,17 @@ export default function PlatformPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-muted/30">
       <div className="flex min-h-screen">
-        <aside className="hidden w-64 shrink-0 border-r border-border/60 bg-card/40 lg:block">
-          <DashboardNavigation />
-        </aside>
+        <DashboardSidebar />
 
         <main className="min-w-0 flex-1">
-          <header className="flex h-16 items-center justify-between border-b border-border/60 px-4 sm:px-8">
-            <div className="flex items-center gap-3">
-              <MobileDashboardDrawer />
-              <div>
-                <p className="text-sm font-semibold">Platform administration</p>
-                <p className="text-xs text-muted-foreground">Clients, access and credentials</p>
-              </div>
-            </div>
-            <ThemeToggle />
-          </header>
+          <DashboardHeader
+            title="Platform administration"
+            description="Clients, access and credentials"
+          />
 
-          <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">
+          <DashboardContent>
             <div className="flex items-start gap-3">
               <div className="rounded-xl border border-border p-3">
                 <ShieldCheck className="size-6" />
@@ -974,7 +967,7 @@ export default function PlatformPage() {
             <p className="text-xs text-muted-foreground">
               Platform access is enforced by the HookRelay API through Gatekeeper. Hiding this page or navigation item is not an authorization boundary.
             </p>
-          </div>
+          </DashboardContent>
         </main>
       </div>
     </div>

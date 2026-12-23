@@ -11,7 +11,6 @@ import {
   Clock3,
   Radio,
   TrendingUp,
-  Webhook,
   Zap,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -37,8 +36,8 @@ import type {
   DeliveryActivityDay,
 } from "@/lib/api";
 
-import { DashboardNavigation, MobileDashboardDrawer } from "@/components/dashboard/dashboard-navigation";
-import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { DashboardSidebar } from "@/components/dashboard/dashboard-navigation";
+import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -47,7 +46,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -229,21 +227,10 @@ export function AnalyticsPage() {
 
   return (
     <div className="min-h-screen bg-muted/30">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border/60 bg-background/75 backdrop-blur-xl lg:flex">
-        <div className="flex h-16 items-center gap-3 px-6">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Webhook className="size-5" />
-          </div>
-          <div>
-            <p className="font-semibold tracking-tight">HookRelay</p>
-            <p className="text-xs text-muted-foreground">Delivery platform</p>
-          </div>
-        </div>
-
-        <Separator />
-        <DashboardNavigation />
-
-        <div className="mt-auto border-t p-4">
+      <DashboardSidebar
+        fixed
+        footer={
+          <div className="border-t p-4">
           <div className="flex items-center gap-2 text-sm font-medium">
             <span
               className={`size-2 rounded-full ${
@@ -260,18 +247,14 @@ export function AnalyticsPage() {
             Analytics from the HookRelay backend.
           </p>
         </div>
-      </aside>
+        }
+      />
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border/60 bg-background/70 px-4 shadow-sm backdrop-blur-xl supports-[backdrop-filter]:bg-background/55 sm:px-6 lg:px-8">
-          <MobileDashboardDrawer />
-          <div>
-            <p className="text-sm font-medium">Analytics</p>
-            <p className="hidden text-xs text-muted-foreground sm:block">
-              Delivery performance and event reporting
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
+        <DashboardHeader
+          title="Analytics"
+          description="Delivery performance and event reporting"
+          actions={
             <Badge variant="outline" className="hidden sm:flex">
               {isConnecting
                 ? "Loading data"
@@ -279,9 +262,8 @@ export function AnalyticsPage() {
                   ? "Partial data"
                   : "Live data"}
             </Badge>
-            <ThemeToggle />
-          </div>
-        </header>
+          }
+        />
 
         <main className="mx-auto max-w-[1600px] space-y-6 p-4 sm:p-6 lg:p-8">
           <div>

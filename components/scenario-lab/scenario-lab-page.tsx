@@ -22,11 +22,9 @@ import {
 import { formatDistanceToNow } from "date-fns";
 
 import { useClientContext } from "@/components/providers/client-provider";
-import {
-  DashboardNavigation,
-  MobileDashboardDrawer,
-} from "@/components/dashboard/dashboard-navigation";
-import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { DashboardSidebar } from "@/components/dashboard/dashboard-navigation";
+import { DashboardHeader } from "@/components/dashboard/dashboard-header";
+import { DashboardContent } from "@/components/dashboard/dashboard-content";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -411,31 +409,17 @@ export function ScenarioLabPage() {
   );
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-muted/30">
       <div className="flex min-h-screen">
-        <aside className="hidden w-64 shrink-0 border-r border-border/60 lg:block">
-          <div className="flex h-16 items-center gap-2 border-b border-border/60 px-6">
-            <Webhook className="size-5 text-primary" />
-            <span className="font-semibold tracking-tight">HookRelay</span>
-          </div>
-          <DashboardNavigation />
-        </aside>
+        <DashboardSidebar />
 
         <div className="min-w-0 flex-1">
-          <header className="flex h-16 items-center justify-between border-b border-border/60 px-4 sm:px-6">
-            <div className="flex items-center gap-3">
-              <MobileDashboardDrawer />
-              <div>
-                <p className="font-semibold">Scenario Lab</p>
-                <p className="hidden text-xs text-muted-foreground sm:block">
-                  Controlled webhook delivery experiments
-                </p>
-              </div>
-            </div>
-            <ThemeToggle />
-          </header>
+          <DashboardHeader
+            title="Scenario Lab"
+            description="Controlled webhook delivery experiments"
+          />
 
-          <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
+          <DashboardContent>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -695,7 +679,7 @@ export function ScenarioLabPage() {
                 Open Deliveries
               </Link>
             </div>
-          </main>
+          </DashboardContent>
         </div>
       </div>
     </div>

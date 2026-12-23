@@ -9,7 +9,6 @@ import {
   Clock3,
   RefreshCw,
   Settings2,
-  Webhook,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,8 +29,8 @@ import type {
   DeliveryAttempt,
 } from "@/lib/api";
 
-import { DashboardNavigation, MobileDashboardDrawer } from "@/components/dashboard/dashboard-navigation";
-import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { DashboardSidebar } from "@/components/dashboard/dashboard-navigation";
+import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -277,24 +276,10 @@ export function DashboardOverview() {
 
   return (
     <div className="min-h-screen bg-muted/30">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border/60 bg-background/75 backdrop-blur-xl lg:flex">
-        <div className="flex h-16 items-center gap-3 px-6">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Webhook className="size-5" />
-          </div>
-          <div>
-            <p className="font-semibold tracking-tight">HookRelay</p>
-            <p className="text-xs text-muted-foreground">
-              Delivery platform
-            </p>
-          </div>
-        </div>
-
-        <Separator />
-
-        <DashboardNavigation />
-
-        <div className="mt-auto p-4">
+      <DashboardSidebar
+        fixed
+        footer={
+          <div className="p-4">
           <div className="rounded-xl border bg-muted/40 p-4">
             <div className="mb-2 flex items-center gap-2">
               <span
@@ -322,28 +307,17 @@ export function DashboardOverview() {
             Settings
           </a>
         </div>
-      </aside>
+        }
+      />
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border/60 bg-background/70 px-4 shadow-sm backdrop-blur-xl supports-[backdrop-filter]:bg-background/55 sm:px-6 lg:px-8">
-          <MobileDashboardDrawer />
-          <div className="flex items-center gap-3">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground lg:hidden">
-              <Webhook className="size-4" />
-            </div>
-            <div>
-              <p className="text-sm font-medium">Overview</p>
-              <p className="hidden text-xs text-muted-foreground sm:block">
-                Monitor your webhook infrastructure
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
+        <DashboardHeader
+          title="Overview"
+          description="Monitor your webhook infrastructure"
+          actions={
             <Badge variant="outline" className="hidden gap-1.5 sm:flex">
               <span
-                className={`size-1.5 rounded-full ${isConnected ? "bg-emerald-500" : "bg-red-500"
-                  }`}
+                className={`size-1.5 rounded-full ${isConnected ? "bg-emerald-500" : "bg-red-500"}`}
               />
               {analyticsQuery.isPending || deliveriesQuery.isPending
                 ? "Connecting"
@@ -351,10 +325,8 @@ export function DashboardOverview() {
                   ? "Live data"
                   : "API error"}
             </Badge>
-
-            <ThemeToggle />
-          </div>
-        </header>
+          }
+        />
 
         <main className="mx-auto max-w-[1600px] space-y-6 p-4 sm:p-6 lg:p-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">

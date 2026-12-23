@@ -19,8 +19,8 @@ import {
   XCircle,
 } from "lucide-react";
 
-import { DashboardNavigation, MobileDashboardDrawer } from "@/components/dashboard/dashboard-navigation";
-import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { DashboardSidebar } from "@/components/dashboard/dashboard-navigation";
+import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,7 +31,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
   SheetContent,
@@ -356,39 +355,22 @@ export function EndpointsPage() {
 
   return (
     <div className="min-h-screen bg-muted/30">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border/60 bg-background/75 backdrop-blur-xl lg:flex">
-        <div className="flex h-16 items-center gap-3 px-6">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Webhook className="size-5" />
-          </div>
-          <div>
-            <p className="font-semibold tracking-tight">HookRelay</p>
-            <p className="text-xs text-muted-foreground">
-              Delivery platform
-            </p>
-          </div>
-        </div>
-
-        <Separator />
-
-        <DashboardNavigation />
-
-        <div className="mt-auto border-t px-6 py-4">
+      <DashboardSidebar
+        fixed
+        footer={
+          <div className="border-t px-6 py-4">
           <p className="text-xs text-muted-foreground">
             Webhook endpoint management
           </p>
         </div>
-      </aside>
+        }
+      />
 
       <main className="min-h-screen lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border/60 bg-background/70 px-4 shadow-sm backdrop-blur-xl supports-[backdrop-filter]:bg-background/55 sm:px-6 lg:px-8">
-          <MobileDashboardDrawer />
-          <div>
-            <p className="text-sm font-semibold tracking-tight">HookRelay</p>
-            <p className="text-xs text-muted-foreground">Endpoints</p>
-          </div>
-          <ThemeToggle />
-        </header>
+        <DashboardHeader
+          title="Endpoints"
+          description="Webhook endpoint management"
+        />
 
         <div className="mx-auto w-full max-w-[1600px] space-y-6 p-4 sm:p-6 lg:p-8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

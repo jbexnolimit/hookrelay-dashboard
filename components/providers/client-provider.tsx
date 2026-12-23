@@ -80,6 +80,7 @@ export function ClientProvider({ children }: { children: React.ReactNode }) {
 
       // Preserve the user's own workspace before adding platform-wide clients.
       const ownDefaultClientId =
+        access.memberships.find((item) => item.client_no === "legacy-default")?.client_id ??
         access.memberships.find((item) => item.role === "admin")?.client_id ??
         access.memberships[0]?.client_id ??
         null;

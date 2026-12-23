@@ -14,7 +14,9 @@ import {
   Workflow,
 } from "lucide-react";
 
-import { DashboardNavigation, MobileDashboardDrawer } from "@/components/dashboard/dashboard-navigation";
+import { DashboardSidebar } from "@/components/dashboard/dashboard-navigation";
+import { DashboardHeader } from "@/components/dashboard/dashboard-header";
+import { DashboardContent } from "@/components/dashboard/dashboard-content";
 import { useClientContext } from "@/components/providers/client-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -353,30 +355,23 @@ export function ControlRoomPage() {
     : infrastructure?.kafka_status ?? "unknown";
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-muted/30">
       <div className="flex min-h-screen">
-        <aside className="hidden w-64 shrink-0 border-r border-border/60 bg-card/40 lg:block">
-          <DashboardNavigation />
-        </aside>
+        <DashboardSidebar />
 
         <main className="min-w-0 flex-1">
-          <header className="flex h-16 items-center justify-between border-b border-border/60 px-4 sm:px-8">
-            <div className="flex items-center gap-3">
-              <MobileDashboardDrawer />
-              <div>
-                <h1 className="text-lg font-semibold">Control Room</h1>
-                <p className="hidden text-xs text-muted-foreground sm:block">
-                  HookRelay operational health
-                </p>
-              </div>
-            </div>
-            <Button variant="outline" size="sm" onClick={() => void loadHealth()} disabled={loading}>
-              <RefreshCw className={`mr-2 size-4 ${loading ? "animate-spin" : ""}`} />
-              Refresh
-            </Button>
-          </header>
+          <DashboardHeader
+            title="Control Room"
+            description="HookRelay operational health"
+            actions={
+              <Button variant="outline" size="sm" onClick={() => void loadHealth()} disabled={loading}>
+                <RefreshCw className={`mr-2 size-4 ${loading ? "animate-spin" : ""}`} />
+                Refresh
+              </Button>
+            }
+          />
 
-          <div className="space-y-6 p-4 sm:p-8">
+          <DashboardContent>
             <section className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -624,7 +619,7 @@ export function ControlRoomPage() {
                 </div>
               </>
             )}
-          </div>
+          </DashboardContent>
         </main>
       </div>
     </div>
