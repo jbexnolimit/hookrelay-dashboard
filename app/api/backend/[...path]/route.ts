@@ -4,14 +4,14 @@ import {
   REFRESH_COOKIE,
   clearTokenCookies,
   isSameOrigin,
+  refreshFailureMessage,
+  refreshFailureStatus,
   refreshTokens,
   setTokenCookies,
   type GatekeeperTokens,
 } from "@/lib/auth/session";
 
 const BACKEND_URL = process.env.HOOKRELAY_API_URL;
-
-
 
 function unauthorized(clear = false) {
   const response = NextResponse.json(
@@ -20,6 +20,15 @@ function unauthorized(clear = false) {
   );
 
   if (clear) clearTokenCookies(response);
+  return response;
+}
+
+function refreshFailure(result: Extract<Awaited<ReturnType<typeof refreshTokens>>, { ok: false }>) {
+  const status = refreshFailureStatus(result);
+  const response = NextResponse.json(
+    { error: refreshFailureMessage(result) },
+    { status },
+  );
   return response;
 }
 
@@ -102,9 +111,11 @@ async function proxyRequest(
   let rotatedTokens: GatekeeperTokens | null = null;
 
   if (!token && refreshToken) {
-    rotatedTokens = await refreshTokens(refreshToken);
-    token = rotatedTokens?.access_token;
-    if (!token) return unauthorized(true);
+    const result = await refreshTokens(refreshToken);
+    if (!result.ok) return refreshFailure(result);
+
+    rotatedTokens = result.tokens;
+    token = result.tokens.access_token;
   }
 
   try {
@@ -116,13 +127,14 @@ async function proxyRequest(
     let upstream = await sendToBackend(request, targetUrl, token!, body);
 
     if (upstream.status === 401 && !rotatedTokens && refreshToken) {
-      rotatedTokens = await refreshTokens(refreshToken);
-      if (!rotatedTokens) return unauthorized(true);
+      const result = await refreshTokens(refreshToken);
+      if (!result.ok) return refreshFailure(result);
 
+      rotatedTokens = result.tokens;
       upstream = await sendToBackend(
         request,
         targetUrl,
-        rotatedTokens.access_token,
+        result.tokens.access_token,
         body,
       );
     }
@@ -138,7 +150,6 @@ async function proxyRequest(
     );
 
     if (rotatedTokens) setTokenCookies(response, rotatedTokens);
-
     return response;
   } catch {
     return NextResponse.json({ error: "Backend service unavailable." }, { status: 502 });

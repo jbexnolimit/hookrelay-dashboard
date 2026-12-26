@@ -90,37 +90,105 @@ export function clearTokenCookies(response: NextResponse): void {
   }
 }
 
-export async function refreshTokens(
-  refreshToken: string,
-): Promise<GatekeeperTokens | null> {
+export type RefreshResult =
+  | { ok: true; tokens: GatekeeperTokens }
+  | { ok: false; kind: "invalid" | "unavailable" | "bad_response" };
+
+// In-flight requests are process-local; separate dashboard replicas are not coordinated.
+const refreshesInFlight = new Map<string, Promise<RefreshResult>>();
+
+async function performRefresh(refreshToken: string): Promise<RefreshResult> {
+  let response: Response;
+
   try {
-    const response = await fetch(gatekeeperUrl("/api/auth/refresh"), {
+    response = await fetch(gatekeeperUrl("/api/auth/refresh"), {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
       body: JSON.stringify({ refresh_token: refreshToken }),
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
     });
-
-    if (!response.ok) return null;
-
-    const body: unknown = await response.json();
-    if (!body || typeof body !== "object") return null;
-
-    const value = body as Partial<GatekeeperTokens>;
-
-    if (
-      typeof value.access_token !== "string" ||
-      typeof value.refresh_token !== "string" ||
-      value.token_type !== "Bearer" ||
-      typeof value.expires_in !== "number" ||
-      typeof value.refresh_expires_in !== "number"
-    ) {
-      return null;
-    }
-
-    return value as GatekeeperTokens;
   } catch {
-    return null;
+    return { ok: false, kind: "unavailable" };
   }
+
+  // Only an explicit authentication rejection proves this token is invalid.
+  if (response.status === 401) {
+    return { ok: false, kind: "invalid" };
+  }
+
+  if (!response.ok) {
+    return {
+      ok: false,
+      kind: response.status >= 500 ? "unavailable" : "bad_response",
+    };
+  }
+
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    return { ok: false, kind: "bad_response" };
+  }
+
+  if (!body || typeof body !== "object") {
+    return { ok: false, kind: "bad_response" };
+  }
+
+  const value = body as Partial<GatekeeperTokens>;
+  if (
+    typeof value.access_token !== "string" ||
+    !value.access_token ||
+    typeof value.refresh_token !== "string" ||
+    !value.refresh_token ||
+    value.token_type !== "Bearer" ||
+    typeof value.expires_in !== "number" ||
+    !Number.isFinite(value.expires_in) ||
+    value.expires_in <= 0 ||
+    typeof value.refresh_expires_in !== "number" ||
+    !Number.isFinite(value.refresh_expires_in) ||
+    value.refresh_expires_in <= 0
+  ) {
+    return { ok: false, kind: "bad_response" };
+  }
+
+  return { ok: true, tokens: value as GatekeeperTokens };
+}
+
+export function refreshTokens(refreshToken: string): Promise<RefreshResult> {
+  const existing = refreshesInFlight.get(refreshToken);
+  if (existing) return existing;
+
+  const pending = performRefresh(refreshToken).finally(() => {
+    if (refreshesInFlight.get(refreshToken) === pending) {
+      refreshesInFlight.delete(refreshToken);
+    }
+  });
+
+  refreshesInFlight.set(refreshToken, pending);
+  return pending;
+}
+
+export function refreshFailureStatus(result: Extract<RefreshResult, { ok: false }>): number {
+  switch (result.kind) {
+    case "invalid":
+      return 401;
+    case "bad_response":
+      return 502;
+    case "unavailable":
+      return 503;
+  }
+}
+
+export function refreshFailureMessage(
+  result: Extract<RefreshResult, { ok: false }>,
+): string {
+  return result.kind === "invalid"
+    ? "Session expired. Please sign in again."
+    : result.kind === "bad_response"
+      ? "Authentication service returned an invalid response."
+      : "Authentication service unavailable. Please try again.";
 }
