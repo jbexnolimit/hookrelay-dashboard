@@ -249,6 +249,12 @@ export function PlatformHealthPanel() {
         </div>
       )}
 
+      {error && health && (
+        <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-muted-foreground">
+          Showing the last successful snapshot from {timestamp(health.generated_at)}. Some values may be outdated until refresh succeeds.
+        </p>
+      )}
+
       {!health && loading && (
         <p role="status" className="text-sm text-muted-foreground">Loading platform health…</p>
       )}
