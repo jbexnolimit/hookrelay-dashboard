@@ -210,7 +210,7 @@ export function EndpointsPage() {
   }, [endpoints, search, statusFilter, healthFilter, deliveryCounts, deliveryCountsQuery.isSuccess]);
 
   const createMutation = useMutation({
-    mutationFn: createEndpoint,
+    mutationFn: (payload: WebhookEndpointPayload) => createEndpoint(payload),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["endpoints", selectedClientId] });
       setFormOpen(false);

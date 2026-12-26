@@ -248,21 +248,37 @@ function DeliveryRunCard({ delivery }: { delivery: Delivery }) {
 }
 
 export function ScenarioLabPage() {
-  const { selectedClientId, loading: workspaceLoading } = useClientContext();
+  const { selectedClientId, loading } = useClientContext();
+
+  return (
+    <ScenarioLabContent
+      key={selectedClientId ?? "no-workspace"}
+      selectedClientId={selectedClientId}
+      workspaceLoading={loading}
+    />
+  );
+}
+
+function ScenarioLabContent({
+  selectedClientId,
+  workspaceLoading,
+}: {
+  selectedClientId: string | null;
+  workspaceLoading: boolean;
+}) {
   const queryClient = useQueryClient();
   const [runs, setRuns] = useState<ScenarioRun[]>([]);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-
   const endpointsQuery = useQuery({
     queryKey: ["scenario-lab-endpoints", selectedClientId],
-    queryFn: () => getEndpoints(),
+    queryFn: () => getEndpoints({}, selectedClientId ?? undefined),
     enabled: !workspaceLoading && selectedClientId !== null,
   });
 
   const setupMutation = useMutation({
-    mutationFn: async () => {
-      const existing = await getEndpoints();
+    mutationFn: async ({ clientId }: { clientId: string }) => {
+      const existing = await getEndpoints({}, clientId);
       const results: string[] = [];
 
       for (const scenario of scenarios) {
@@ -303,38 +319,46 @@ export function ScenarioLabPage() {
           is_active: true,
         };
 
-        await createEndpoint(payload);
+        await createEndpoint(payload, clientId);
         results.push(`Created ${scenario.title}`);
       }
 
-      return results;
+      return { results, clientId };
     },
-    onSuccess: async (results) => {
+    onSuccess: async ({ results, clientId }) => {
       setError("");
       setNotice(results.join(" · "));
       await queryClient.invalidateQueries({
-        queryKey: ["scenario-lab-endpoints", selectedClientId],
+        queryKey: ["scenario-lab-endpoints", clientId],
       });
       await queryClient.invalidateQueries({
-        queryKey: ["endpoints", selectedClientId],
+        queryKey: ["endpoints", clientId],
       });
     },
-    onError: (cause: unknown) => {
+    onError: (cause: unknown, variables) => {
       setNotice("");
       setError(
         cause instanceof Error
           ? cause.message
           : "Unable to set up the demo receivers.",
       );
-      void queryClient.invalidateQueries({
-        queryKey: ["scenario-lab-endpoints", selectedClientId],
-      });
+      if (variables?.clientId) {
+        void queryClient.invalidateQueries({
+          queryKey: ["scenario-lab-endpoints", variables.clientId],
+        });
+      }
     },
   });
 
   const runMutation = useMutation({
-    mutationFn: async (scenario: Scenario) => {
-      const endpoints = await getEndpoints();
+    mutationFn: async ({
+      scenario,
+      clientId,
+    }: {
+      scenario: Scenario;
+      clientId: string;
+    }) => {
+      const endpoints = await getEndpoints({}, clientId);
       const endpoint = endpoints.find((item) => item.slug === scenario.slug);
 
       if (
@@ -352,6 +376,7 @@ export function ScenarioLabPage() {
 
       return {
         scenario,
+        clientId,
         response: await createEvent({
           event_type: scenario.eventType,
           payload: {
@@ -361,10 +386,10 @@ export function ScenarioLabPage() {
             generated_at: new Date().toISOString(),
           },
           idempotency_key: `scenario-lab-${scenario.id}-${crypto.randomUUID()}`,
-        }),
+        }, clientId),
       };
     },
-    onSuccess: async ({ scenario, response }) => {
+    onSuccess: async ({ scenario, response, clientId }) => {
       setError("");
       setNotice(
         response.idempotent_replay
@@ -382,8 +407,8 @@ export function ScenarioLabPage() {
         },
         ...previous,
       ]);
-      await queryClient.invalidateQueries({ queryKey: ["events", selectedClientId] });
-      await queryClient.invalidateQueries({ queryKey: ["deliveries"] });
+      await queryClient.invalidateQueries({ queryKey: ["events", clientId] });
+      await queryClient.invalidateQueries({ queryKey: ["deliveries", clientId] });
     },
     onError: (cause: unknown) => {
       setNotice("");
@@ -439,7 +464,11 @@ export function ScenarioLabPage() {
               </div>
 
               <Button
-                onClick={() => setupMutation.mutate()}
+                onClick={() => {
+                  if (selectedClientId) {
+                    setupMutation.mutate({ clientId: selectedClientId });
+                  }
+                }}
                 disabled={
                   workspaceLoading ||
                   !selectedClientId ||
@@ -567,11 +596,16 @@ export function ScenarioLabPage() {
                           onClick={() => {
                             setError("");
                             setNotice("");
-                            runMutation.mutate(scenario);
+                            if (selectedClientId) {
+                              runMutation.mutate({
+                                scenario,
+                                clientId: selectedClientId,
+                              });
+                            }
                           }}
                         >
                           {runMutation.isPending &&
-                          runMutation.variables?.id === scenario.id ? (
+                          runMutation.variables?.scenario.id === scenario.id ? (
                             <LoaderCircle className="mr-2 size-4 animate-spin" />
                           ) : (
                             <Send className="mr-2 size-4" />
@@ -597,12 +631,22 @@ export function ScenarioLabPage() {
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    void queryClient.invalidateQueries({
-                      queryKey: ["scenario-lab-delivery"],
-                    });
-                    void queryClient.invalidateQueries({
-                      queryKey: ["scenario-lab-attempts"],
-                    });
+                    const deliveryIds = [
+                      ...new Set(
+                        runs.flatMap((run) =>
+                          run.deliveries.map((delivery) => delivery.id),
+                        ),
+                      ),
+                    ];
+
+                    for (const deliveryId of deliveryIds) {
+                      void queryClient.invalidateQueries({
+                        queryKey: ["scenario-lab-delivery", deliveryId],
+                      });
+                      void queryClient.invalidateQueries({
+                        queryKey: ["scenario-lab-attempts", deliveryId],
+                      });
+                    }
                   }}
                 >
                   <RefreshCw className="mr-2 size-4" />

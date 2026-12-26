@@ -32,7 +32,14 @@ export async function getEventDeliveries(id: number): Promise<Delivery[]> {
 
 export async function createEvent(
   payload: CreateEventPayload,
+  clientId?: string,
 ): Promise<CreateEventResponse> {
-  const { data } = await api.post<CreateEventResponse>("/events/", payload);
+  const { data } = await api.post<CreateEventResponse>(
+    "/events/",
+    payload,
+    clientId
+      ? { headers: { "X-HookRelay-Client": clientId } }
+      : undefined,
+  );
   return data;
 }

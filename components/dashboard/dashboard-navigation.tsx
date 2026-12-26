@@ -63,7 +63,7 @@ export function WorkspaceSelector({ compact = false }: { compact?: boolean } = {
       </label>
       {platformAdmin ? (
         <Select
-          value={selectedMembership?.name ?? ""}
+          value={selectedMembership?.client_id ?? ""}
           onValueChange={(value) => {
             if (typeof value === "string" && value) selectClient(value);
           }}

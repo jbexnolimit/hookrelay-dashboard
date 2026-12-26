@@ -28,9 +28,11 @@ import type {
 
 export async function getEndpoints(
   filters: WebhookEndpointFilters = {},
+  clientId?: string,
 ): Promise<WebhookEndpoint[]> {
   const { data } = await api.get<WebhookEndpoint[]>("/webhooks/", {
     params: filters,
+    ...(clientId ? { headers: { "X-HookRelay-Client": clientId } } : {}),
   });
 
   return data;
@@ -46,10 +48,14 @@ export async function getEndpoint(
 
 export async function createEndpoint(
   payload: WebhookEndpointPayload,
+  clientId?: string,
 ): Promise<WebhookEndpoint> {
   const { data } = await api.post<WebhookEndpoint>(
     "/webhooks/",
     payload,
+    clientId
+      ? { headers: { "X-HookRelay-Client": clientId } }
+      : undefined,
   );
 
   return data;
