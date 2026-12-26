@@ -26,6 +26,7 @@ import {
   retryDelivery,
 } from "@/lib/api";
 import type { DeliveryAttempt } from "@/lib/api";
+import { isExhaustedDelivery } from "@/lib/delivery-diagnostics";
 
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -375,7 +376,11 @@ export function DeliveriesPage() {
     ? requestedStatus!
     : "all";
   const requestedDiagnostic = searchParams.get("diagnostic")?.toLowerCase();
-  const validDiagnostics = ["due_retry", "missing_retry_timestamp"];
+  const validDiagnostics = [
+    "due_retry",
+    "missing_retry_timestamp",
+    "exhausted_attempts",
+  ];
   const diagnosticFilter = validDiagnostics.includes(requestedDiagnostic ?? "")
     ? requestedDiagnostic!
     : "all";
@@ -491,7 +496,13 @@ export function DeliveriesPage() {
           retryTimestamp <= now) ||
         (diagnosticFilter === "missing_retry_timestamp" &&
           delivery.status.toLowerCase() === "queued" &&
-          delivery.next_retry_at === null);
+          delivery.next_retry_at === null) ||
+        (diagnosticFilter === "exhausted_attempts" &&
+          isExhaustedDelivery(
+            delivery.status,
+            delivery.attempt_count,
+            delivery.max_attempts,
+          ));
 
       const matchesSearch =
         !term ||
@@ -710,6 +721,9 @@ export function DeliveriesPage() {
                   <option value="due_retry">Due for retry</option>
                   <option value="missing_retry_timestamp">
                     Missing retry timestamp
+                  </option>
+                  <option value="exhausted_attempts">
+                    Exhausted attempts
                   </option>
                 </select>
               </div>
