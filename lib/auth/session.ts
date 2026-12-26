@@ -13,6 +13,32 @@ export type GatekeeperTokens = {
   refresh_expires_in: number;
 };
 
+export function parseGatekeeperTokens(value: unknown): GatekeeperTokens | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return null;
+  }
+
+  const tokens = value as Partial<GatekeeperTokens>;
+
+  if (
+    typeof tokens.access_token !== "string" ||
+    !tokens.access_token.trim() ||
+    typeof tokens.refresh_token !== "string" ||
+    !tokens.refresh_token.trim() ||
+    tokens.token_type !== "Bearer" ||
+    typeof tokens.expires_in !== "number" ||
+    !Number.isFinite(tokens.expires_in) ||
+    tokens.expires_in <= 0 ||
+    typeof tokens.refresh_expires_in !== "number" ||
+    !Number.isFinite(tokens.refresh_expires_in) ||
+    tokens.refresh_expires_in <= 0
+  ) {
+    return null;
+  }
+
+  return tokens as GatekeeperTokens;
+}
+
 export function gatekeeperUrl(path: string): string {
   const base = process.env.GATEKEEPER_API_URL?.trim();
 
@@ -134,28 +160,12 @@ async function performRefresh(refreshToken: string): Promise<RefreshResult> {
     return { ok: false, kind: "bad_response" };
   }
 
-  if (!body || typeof body !== "object") {
+  const tokens = parseGatekeeperTokens(body);
+  if (!tokens) {
     return { ok: false, kind: "bad_response" };
   }
 
-  const value = body as Partial<GatekeeperTokens>;
-  if (
-    typeof value.access_token !== "string" ||
-    !value.access_token ||
-    typeof value.refresh_token !== "string" ||
-    !value.refresh_token ||
-    value.token_type !== "Bearer" ||
-    typeof value.expires_in !== "number" ||
-    !Number.isFinite(value.expires_in) ||
-    value.expires_in <= 0 ||
-    typeof value.refresh_expires_in !== "number" ||
-    !Number.isFinite(value.refresh_expires_in) ||
-    value.refresh_expires_in <= 0
-  ) {
-    return { ok: false, kind: "bad_response" };
-  }
-
-  return { ok: true, tokens: value as GatekeeperTokens };
+  return { ok: true, tokens };
 }
 
 export function refreshTokens(refreshToken: string): Promise<RefreshResult> {

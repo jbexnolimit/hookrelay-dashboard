@@ -3,8 +3,8 @@ import { DashboardAccessError, resolveDashboardAccess } from "@/lib/auth/access"
 import {
   gatekeeperUrl,
   isSameOrigin,
+  parseGatekeeperTokens,
   setTokenCookies,
-  type GatekeeperTokens,
 } from "@/lib/auth/session";
 
 
@@ -69,21 +69,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const data: unknown = await upstream.json();
-    if (!data || typeof data !== "object") {
-      return NextResponse.json({ error: "Authentication service unavailable." }, { status: 502 });
+    let data: unknown;
+    try {
+      data = await upstream.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Authentication service returned an invalid response." },
+        { status: 502 },
+      );
     }
 
-    const tokens = data as Partial<GatekeeperTokens>;
-
-    if (
-      typeof tokens.access_token !== "string" ||
-      typeof tokens.refresh_token !== "string" ||
-      tokens.token_type !== "Bearer" ||
-      typeof tokens.expires_in !== "number" ||
-      typeof tokens.refresh_expires_in !== "number"
-    ) {
-      return NextResponse.json({ error: "Authentication service unavailable." }, { status: 502 });
+    const tokens = parseGatekeeperTokens(data);
+    if (!tokens) {
+      return NextResponse.json(
+        { error: "Authentication service returned an invalid response." },
+        { status: 502 },
+      );
     }
 
     let access;
@@ -106,7 +107,7 @@ export async function POST(request: NextRequest) {
     }
 
     const response = NextResponse.json({ success: true });
-    setTokenCookies(response, tokens as GatekeeperTokens);
+    setTokenCookies(response, tokens);
     return response;
   } catch {
     return NextResponse.json(
