@@ -8,7 +8,6 @@ import {
   CircleAlert,
   Clock3,
   RefreshCw,
-  Settings2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -299,13 +298,6 @@ export function DashboardOverview() {
             </p>
           </div>
 
-          <a
-            href="/settings"
-            className="mt-3 flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted"
-          >
-            <Settings2 className="size-4" />
-            Settings
-          </a>
         </div>
         }
       />

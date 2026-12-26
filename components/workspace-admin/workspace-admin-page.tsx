@@ -42,7 +42,7 @@ type IssuedCredential = Credential & {
   token_notice?: string;
 };
 
-type Props = { kind: "team" | "credentials" };
+type Props = { kind: "team" | "credentials"; embedded?: boolean };
 
 function errorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
@@ -99,7 +99,7 @@ function Status({ active }: { active: boolean }) {
   );
 }
 
-export function WorkspaceAdminPage({ kind }: Props) {
+export function WorkspaceAdminPage({ kind, embedded = false }: Props) {
   const router = useRouter();
   const {
     loading: accessLoading,
@@ -157,11 +157,10 @@ export function WorkspaceAdminPage({ kind }: Props) {
   useEffect(() => {
     if (accessLoading) return;
 
-    const canAccessPage =
-      kind === "team" ? isWorkspaceAdmin : platformAdmin || isWorkspaceAdmin;
+    const canAccessPage = platformAdmin || isWorkspaceAdmin;
 
     if (!canAccessPage) {
-      router.replace(platformAdmin ? "/platform" : "/");
+      router.replace("/");
       return;
     }
 
@@ -395,7 +394,7 @@ export function WorkspaceAdminPage({ kind }: Props) {
   }
 
   const canManageCredentials = platformAdmin || isWorkspaceAdmin;
-  const canAccessPage = kind === "team" ? isWorkspaceAdmin : canManageCredentials;
+  const canAccessPage = platformAdmin || isWorkspaceAdmin;
 
   if (!canAccessPage) {
     return <div className="p-8 text-sm text-muted-foreground">Checking workspace permissions…</div>;
@@ -404,16 +403,18 @@ export function WorkspaceAdminPage({ kind }: Props) {
   const teamPage = kind === "team";
 
   return (
-    <div className="min-h-screen bg-muted/30">
-      <DashboardSidebar fixed />
+    <div className={embedded ? "space-y-6" : "min-h-screen bg-muted/30"}>
+      {!embedded && <DashboardSidebar fixed />}
 
-      <div className="lg:pl-64">
-        <DashboardHeader
-          title={teamPage ? "Team & access" : "API credentials"}
-          description="Workspace access and credential management"
-        />
+      <div className={embedded ? "min-w-0" : "lg:pl-64"}>
+        {!embedded && (
+          <DashboardHeader
+            title={teamPage ? "Team & access" : "API credentials"}
+            description="Workspace access and credential management"
+          />
+        )}
 
-        <main className="mx-auto w-full max-w-[1600px] space-y-6 p-4 sm:p-6 lg:p-8">
+        <main className={embedded ? "space-y-6" : "mx-auto w-full max-w-[1600px] space-y-6 p-4 sm:p-6 lg:p-8"}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h1 className="text-2xl font-semibold tracking-tight">

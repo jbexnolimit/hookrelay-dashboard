@@ -29,10 +29,8 @@ import {
   Zap,
   LogOut,
   LoaderCircle,
-  ShieldCheck,
-  Users,
-  KeyRound,
   FlaskConical,
+  Settings2,
 } from "lucide-react";
 
 const navigation = [
@@ -42,10 +40,8 @@ const navigation = [
   { label: "Scenario Lab", href: "/scenario-lab", icon: FlaskConical },
   { label: "Endpoints", href: "/endpoints", icon: Webhook },
   { label: "Analytics", href: "/analytics", icon: Zap },
-  { label: "Team", href: "/team", icon: Users },
-  { label: "Credentials", href: "/credentials", icon: KeyRound },
-  { label: "Platform", href: "/platform", icon: ShieldCheck },
   { label: "Control Room", href: "/control-room", icon: Activity },
+  { label: "Settings", href: "/settings", icon: Settings2 },
 ];
 
 
@@ -160,16 +156,9 @@ function LogoutButton({ onLoggedOut }: { onLoggedOut?: () => void }) {
 
 export function DashboardNavigation() {
   const pathname = usePathname();
-  const { platformAdmin, selectedMembership } = useClientContext();
-  const isWorkspaceAdmin =
-    !platformAdmin &&
-    selectedMembership !== null &&
-    selectedMembership.membership_id > 0 &&
-    selectedMembership.role === "admin";
+  const { platformAdmin } = useClientContext();
   const visibleNavigation = navigation.filter((item) => {
-    if (item.href === "/platform" || item.href === "/control-room") return platformAdmin;
-    if (item.href === "/team") return isWorkspaceAdmin;
-    if (item.href === "/credentials") return platformAdmin || isWorkspaceAdmin;
+    if (item.href === "/control-room") return platformAdmin;
     return true;
   });
 
@@ -240,16 +229,9 @@ export function DashboardSidebar({
 export function MobileDashboardDrawer() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const { platformAdmin, selectedMembership } = useClientContext();
-  const isWorkspaceAdmin =
-    !platformAdmin &&
-    selectedMembership !== null &&
-    selectedMembership.membership_id > 0 &&
-    selectedMembership.role === "admin";
+  const { platformAdmin } = useClientContext();
   const visibleNavigation = navigation.filter((item) => {
-    if (item.href === "/platform" || item.href === "/control-room") return platformAdmin;
-    if (item.href === "/team") return isWorkspaceAdmin;
-    if (item.href === "/credentials") return platformAdmin || isWorkspaceAdmin;
+    if (item.href === "/control-room") return platformAdmin;
     return true;
   });
 

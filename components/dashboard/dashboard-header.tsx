@@ -2,7 +2,6 @@
 
 import type { ReactNode } from "react";
 import { MobileDashboardDrawer, WorkspaceSelector } from "@/components/dashboard/dashboard-navigation";
-import { ThemeToggle } from "@/components/shared/theme-toggle";
 
 type DashboardHeaderProps = {
   title: string;
@@ -34,7 +33,6 @@ export function DashboardHeader({
           <WorkspaceSelector compact />
         </div>
         {actions}
-        <ThemeToggle />
       </div>
     </header>
   );
