@@ -138,10 +138,10 @@ function shouldPollDelivery(value: Delivery) {
   );
 }
 
-function DeliveryRunCard({ delivery }: { delivery: Delivery }) {
+function DeliveryRunCard({ delivery, clientId }: { delivery: Delivery; clientId: string }) {
   const deliveryQuery = useQuery({
-    queryKey: ["scenario-lab-delivery", delivery.id],
-    queryFn: () => getDelivery(delivery.id),
+    queryKey: ["scenario-lab-delivery", clientId, delivery.id],
+    queryFn: () => getDelivery(delivery.id, clientId),
     refetchInterval: (query) =>
       shouldPollDelivery(query.state.data ?? delivery) ? 3000 : false,
   });
@@ -149,8 +149,8 @@ function DeliveryRunCard({ delivery }: { delivery: Delivery }) {
   const current = deliveryQuery.data ?? delivery;
 
   const attemptsQuery = useQuery({
-    queryKey: ["scenario-lab-attempts", delivery.id],
-    queryFn: () => getDeliveryAttempts(delivery.id),
+    queryKey: ["scenario-lab-attempts", clientId, delivery.id],
+    queryFn: () => getDeliveryAttempts(delivery.id, clientId),
     refetchInterval: shouldPollDelivery(current) ? 3000 : false,
   });
 
@@ -703,6 +703,7 @@ function ScenarioLabContent({
                               <DeliveryRunCard
                                 key={`${run.key}-${delivery.id}`}
                                 delivery={delivery}
+                                clientId={selectedClientId!}
                               />
                             ))
                           )}

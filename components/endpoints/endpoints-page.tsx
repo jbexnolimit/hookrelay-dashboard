@@ -151,13 +151,13 @@ export function EndpointsPage() {
 
   const endpointsQuery = useQuery({
     queryKey: ["endpoints", selectedClientId],
-    queryFn: () => getEndpoints(),
+    queryFn: () => getEndpoints({}, selectedClientId!),
     enabled: !workspaceLoading && selectedClientId !== null,
   });
 
   const deliveryCountsQuery = useQuery({
     queryKey: queryKeys.endpointDeliveryCounts(selectedClientId),
-    queryFn: getEndpointDeliveryCounts,
+    queryFn: () => getEndpointDeliveryCounts(selectedClientId!),
     enabled: !workspaceLoading && selectedClientId !== null,
   });
 
@@ -210,9 +210,10 @@ export function EndpointsPage() {
   }, [endpoints, search, statusFilter, healthFilter, deliveryCounts, deliveryCountsQuery.isSuccess]);
 
   const createMutation = useMutation({
-    mutationFn: (payload: WebhookEndpointPayload) => createEndpoint(payload),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["endpoints", selectedClientId] });
+    mutationFn: ({ payload, clientId }: { payload: WebhookEndpointPayload; clientId: string }) => createEndpoint(payload, clientId),
+    onSuccess: async (_data, variables) => {
+      await queryClient.invalidateQueries({ queryKey: ["endpoints", variables.clientId] });
+      if (variables.clientId !== selectedClientId) return;
       setFormOpen(false);
       setFormError("");
       setEditingEndpoint(null);
@@ -225,12 +226,15 @@ export function EndpointsPage() {
     mutationFn: ({
       id,
       payload,
+      clientId,
     }: {
       id: number;
       payload: Partial<WebhookEndpointPayload>;
-    }) => updateEndpoint(id, payload),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["endpoints", selectedClientId] });
+      clientId: string;
+    }) => updateEndpoint(id, payload, clientId),
+    onSuccess: async (_data, variables) => {
+      await queryClient.invalidateQueries({ queryKey: ["endpoints", variables.clientId] });
+      if (variables.clientId !== selectedClientId) return;
       setFormOpen(false);
       setFormError("");
       setEditingEndpoint(null);
@@ -240,10 +244,10 @@ export function EndpointsPage() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: deleteEndpoint,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["endpoints", selectedClientId] });
-      await queryClient.invalidateQueries({ queryKey: ["deliveries", selectedClientId] });
+    mutationFn: ({ id, clientId }: { id: number; clientId: string }) => deleteEndpoint(id, clientId),
+    onSuccess: async (_data, variables) => {
+      await queryClient.invalidateQueries({ queryKey: ["endpoints", variables.clientId] });
+      await queryClient.invalidateQueries({ queryKey: ["deliveries", variables.clientId] });
     },
   });
 
@@ -251,15 +255,17 @@ export function EndpointsPage() {
     mutationFn: ({
       endpoint,
       isActive,
+      clientId,
     }: {
       endpoint: WebhookEndpoint;
       isActive: boolean;
+      clientId: string;
     }) =>
       updateEndpoint(endpoint.id, {
         is_active: isActive,
-      }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["endpoints", selectedClientId] });
+      }, clientId),
+    onSuccess: async (_data, variables) => {
+      await queryClient.invalidateQueries({ queryKey: ["endpoints", variables.clientId] });
     },
   });
 
@@ -334,12 +340,21 @@ export function EndpointsPage() {
     };
 
     if (editingEndpoint) {
+      if (!selectedClientId) {
+        setFormError("Select a workspace before saving an endpoint.");
+        return;
+      }
       updateMutation.mutate({
         id: editingEndpoint.id,
         payload,
+        clientId: selectedClientId,
       });
     } else {
-      createMutation.mutate(payload);
+      if (!selectedClientId) {
+        setFormError("Select a workspace before creating an endpoint.");
+        return;
+      }
+      createMutation.mutate({ payload, clientId: selectedClientId });
     }
   }
 
@@ -359,7 +374,9 @@ export function EndpointsPage() {
       `Delete endpoint "${endpoint.name}"? This action cannot be undone.`,
     );
 
-    if (confirmed) deleteMutation.mutate(endpoint.id);
+    if (confirmed && selectedClientId) {
+      deleteMutation.mutate({ id: endpoint.id, clientId: selectedClientId });
+    }
   }
 
   return (
@@ -546,7 +563,7 @@ export function EndpointsPage() {
                 };
                 const deliveryCount = deliveryStats.total;
                 const deleting = deleteMutation.isPending &&
-                  deleteMutation.variables === endpoint.id;
+                  deleteMutation.variables?.id === endpoint.id;
                 const changingStatus =
                   statusMutation.isPending &&
                   statusMutation.variables?.endpoint.id === endpoint.id;
@@ -646,9 +663,10 @@ export function EndpointsPage() {
                           size="sm"
                           disabled={changingStatus || statusMutation.isPending}
                           onClick={() =>
-                            statusMutation.mutate({
+                            selectedClientId && statusMutation.mutate({
                               endpoint,
                               isActive: !endpoint.is_active,
+                              clientId: selectedClientId,
                             })
                           }
                         >

@@ -7,16 +7,24 @@ export interface RetryDeliveryResponse {
   delivery: Delivery;
 }
 
-export async function getDelivery(id: number): Promise<Delivery> {
-  const { data } = await api.get<Delivery>(`/deliveries/${id}/`);
+export async function getDelivery(
+  id: number,
+  clientId?: string,
+): Promise<Delivery> {
+  const { data } = await api.get<Delivery>(
+    `/deliveries/${id}/`,
+    clientId ? { headers: { "X-HookRelay-Client": clientId } } : undefined,
+  );
   return data;
 }
 
 export async function getDeliveryAttempts(
   id: number,
+  clientId?: string,
 ): Promise<DeliveryAttempt[]> {
   const { data } = await api.get<DeliveryAttempt[]>(
     `/deliveries/${id}/attempts/`,
+    clientId ? { headers: { "X-HookRelay-Client": clientId } } : undefined,
   );
   return data;
 }

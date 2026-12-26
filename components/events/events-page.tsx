@@ -170,19 +170,19 @@ export function EventsPage() {
 
   const eventsQuery = useQuery({
     queryKey: ["events", selectedClientId],
-    queryFn: getEvents,
+    queryFn: () => getEvents(selectedClientId!),
     enabled: !workspaceLoading && selectedClientId !== null,
   });
 
   const selectedEventQuery = useQuery({
     queryKey: ["event", selectedClientId, selectedEventId],
-    queryFn: () => getEvent(selectedEventId!),
+    queryFn: () => getEvent(selectedEventId!, selectedClientId!),
     enabled: !workspaceLoading && selectedClientId !== null && selectedEventId !== null,
   });
 
   const eventDeliveriesQuery = useQuery({
     queryKey: ["event-deliveries", selectedClientId, selectedEventId],
-    queryFn: () => getEventDeliveries(selectedEventId!),
+    queryFn: () => getEventDeliveries(selectedEventId!, selectedClientId!),
     enabled: !workspaceLoading && selectedClientId !== null && selectedEventId !== null,
   });
 
@@ -192,18 +192,20 @@ export function EventsPage() {
   );
 
   const createEventMutation = useMutation({
-  mutationFn: (payload: CreateEventPayload) => createEvent(payload),
-  onSuccess: async (response) => {
-    await queryClient.invalidateQueries({ queryKey: ["events", selectedClientId] });
+  mutationFn: ({ payload, clientId }: { payload: CreateEventPayload; clientId: string }) => createEvent(payload, clientId),
+  onSuccess: async (response, variables) => {
+    const clientId = variables.clientId;
+    await queryClient.invalidateQueries({ queryKey: ["events", clientId] });
 
     await queryClient.invalidateQueries({
-      queryKey: ["event", selectedClientId, response.event.id],
+      queryKey: ["event", clientId, response.event.id],
     });
 
     await queryClient.invalidateQueries({
-      queryKey: ["event-deliveries", selectedClientId, response.event.id],
+      queryKey: ["event-deliveries", clientId, response.event.id],
     });
 
+    if (clientId !== selectedClientId) return;
     setFormError("");
     setEventType("");
     setPayloadText('{}');
@@ -367,7 +369,11 @@ export function EventsPage() {
                 request.idempotency_key = normalizedKey;
               }
 
-              createEventMutation.mutate(request);
+              if (!selectedClientId) {
+                setFormError("Select a workspace before publishing an event.");
+                return;
+              }
+              createEventMutation.mutate({ payload: request, clientId: selectedClientId });
             }}
           >
             <div className="space-y-2">

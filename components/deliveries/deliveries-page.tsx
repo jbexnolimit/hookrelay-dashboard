@@ -397,19 +397,19 @@ export function DeliveriesPage() {
 
   const deliveriesQuery = useQuery({
     queryKey: ["deliveries", selectedClientId],
-    queryFn: getDeliveries,
+    queryFn: () => getDeliveries(selectedClientId!),
     enabled: !workspaceLoading && selectedClientId !== null,
   });
 
   const selectedDeliveryQuery = useQuery({
     queryKey: ["delivery", selectedClientId, selectedDeliveryId],
-    queryFn: () => getDelivery(selectedDeliveryId!),
+    queryFn: () => getDelivery(selectedDeliveryId!, selectedClientId!),
     enabled: !workspaceLoading && selectedClientId !== null && selectedDeliveryId !== null,
   });
 
   const deliveryAttemptsQuery = useQuery({
     queryKey: ["delivery-attempts", selectedClientId, selectedDeliveryId],
-    queryFn: () => getDeliveryAttempts(selectedDeliveryId!),
+    queryFn: () => getDeliveryAttempts(selectedDeliveryId!, selectedClientId!),
     enabled: !workspaceLoading && selectedClientId !== null && selectedDeliveryId !== null,
   });
 

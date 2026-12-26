@@ -152,31 +152,31 @@ export function DashboardOverview() {
 
   const selectedDeliveryQuery = useQuery({
     queryKey: ["delivery", selectedClientId, selectedDeliveryId],
-    queryFn: () => getDelivery(selectedDeliveryId!),
+    queryFn: () => getDelivery(selectedDeliveryId!, selectedClientId!),
     enabled: !workspaceLoading && selectedClientId !== null && selectedDeliveryId !== null,
   });
 
   const deliveryAttemptsQuery = useQuery({
     queryKey: ["delivery-attempts", selectedClientId, selectedDeliveryId],
-    queryFn: () => getDeliveryAttempts(selectedDeliveryId!),
+    queryFn: () => getDeliveryAttempts(selectedDeliveryId!, selectedClientId!),
     enabled: !workspaceLoading && selectedClientId !== null && selectedDeliveryId !== null,
   });
 
   const analyticsQuery = useQuery({
     queryKey: ["analytics-summary", selectedClientId],
-    queryFn: getAnalyticsSummary,
+    queryFn: () => getAnalyticsSummary(selectedClientId!),
     enabled: !workspaceLoading && selectedClientId !== null,
   });
 
   const deliveriesQuery = useQuery({
     queryKey: ["deliveries", selectedClientId],
-    queryFn: getDeliveries,
+    queryFn: () => getDeliveries(selectedClientId!),
     enabled: !workspaceLoading && selectedClientId !== null,
   });
 
   const activityQuery = useQuery({
     queryKey: queryKeys.deliveryActivity(selectedClientId),
-    queryFn: () => getDeliveryActivity(),
+    queryFn: () => getDeliveryActivity(7, selectedClientId!),
     enabled: !workspaceLoading && selectedClientId !== null,
   });
 

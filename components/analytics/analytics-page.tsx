@@ -115,19 +115,19 @@ export function AnalyticsPage() {
   const [activityRange, setActivityRange] = useState<ActivityRange>(7);
   const summaryQuery = useQuery({
     queryKey: ["analytics-summary", selectedClientId],
-    queryFn: getAnalyticsSummary,
+    queryFn: () => getAnalyticsSummary(selectedClientId!),
     enabled: !workspaceLoading && selectedClientId !== null,
   });
 
   const activityQuery = useQuery({
     queryKey: queryKeys.deliveryActivity(selectedClientId, activityRange),
-    queryFn: () => getDeliveryActivity(activityRange),
+    queryFn: () => getDeliveryActivity(activityRange, selectedClientId!),
     enabled: !workspaceLoading && selectedClientId !== null,
   });
 
   const deliveriesQuery = useQuery({
     queryKey: ["deliveries", selectedClientId],
-    queryFn: getDeliveries,
+    queryFn: () => getDeliveries(selectedClientId!),
     enabled: !workspaceLoading && selectedClientId !== null,
   });
 

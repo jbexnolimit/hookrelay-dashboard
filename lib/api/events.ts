@@ -15,18 +15,33 @@ export interface CreateEventResponse {
   deliveries: Delivery[];
 }
 
-export async function getEvents(): Promise<HookEvent[]> {
-  const { data } = await api.get<HookEvent[]>("/events/");
+export async function getEvents(clientId?: string): Promise<HookEvent[]> {
+  const { data } = await api.get<HookEvent[]>(
+    "/events/",
+    clientId ? { headers: { "X-HookRelay-Client": clientId } } : undefined,
+  );
   return data;
 }
 
-export async function getEvent(id: number): Promise<HookEvent> {
-  const { data } = await api.get<HookEvent>(`/events/${id}/`);
+export async function getEvent(
+  id: number,
+  clientId?: string,
+): Promise<HookEvent> {
+  const { data } = await api.get<HookEvent>(
+    `/events/${id}/`,
+    clientId ? { headers: { "X-HookRelay-Client": clientId } } : undefined,
+  );
   return data;
 }
 
-export async function getEventDeliveries(id: number): Promise<Delivery[]> {
-  const { data } = await api.get<Delivery[]>(`/events/${id}/deliveries/`);
+export async function getEventDeliveries(
+  id: number,
+  clientId?: string,
+): Promise<Delivery[]> {
+  const { data } = await api.get<Delivery[]>(
+    `/events/${id}/deliveries/`,
+    clientId ? { headers: { "X-HookRelay-Client": clientId } } : undefined,
+  );
   return data;
 }
 
