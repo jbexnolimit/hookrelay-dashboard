@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import { Copy, Eye, EyeOff, KeyRound, LoaderCircle, Plus, RefreshCw, Users } from "lucide-react";
@@ -133,24 +133,49 @@ export function WorkspaceAdminPage({ kind, embedded = false }: Props) {
   const [revealBusy, setRevealBusy] = useState(false);
   const [revealedCopied, setRevealedCopied] = useState(false);
 
+  const currentClientId = useRef(selectedClientId);
+  useEffect(() => {
+    currentClientId.current = selectedClientId;
+  }, [selectedClientId]);
+  const loadRequestId = useRef(0);
+
   const load = useCallback(async (clientId: string) => {
+    const requestId = ++loadRequestId.current;
     setLoading(true);
     setError("");
 
     try {
       if (kind === "team") {
         const response = await api.get<Membership[]>(`/clients/${clientId}/memberships/`);
+        if (
+          requestId !== loadRequestId.current ||
+          currentClientId.current !== clientId
+        ) return;
         setMemberships(response.data);
       } else {
         const response = await api.get<Credential[]>(`/clients/${clientId}/credentials/`);
+        if (
+          requestId !== loadRequestId.current ||
+          currentClientId.current !== clientId
+        ) return;
         setCredentials(response.data);
       }
     } catch (cause) {
+      if (
+        requestId !== loadRequestId.current ||
+        currentClientId.current !== clientId
+      ) return;
+
       setError(errorMessage(cause));
       if (kind === "team") setMemberships([]);
       else setCredentials([]);
     } finally {
-      setLoading(false);
+      if (
+        requestId === loadRequestId.current &&
+        currentClientId.current === clientId
+      ) {
+        setLoading(false);
+      }
     }
   }, [kind]);
 
@@ -165,16 +190,25 @@ export function WorkspaceAdminPage({ kind, embedded = false }: Props) {
     }
 
     if (!selectedClientId) {
+      let active = true;
       void Promise.resolve().then(() => {
+        if (!active) return;
         setLoading(false);
         setError("No active workspace is selected.");
       });
-      return;
+      return () => {
+        active = false;
+        loadRequestId.current += 1;
+      };
     }
+
+    let active = true;
 
     // Defer effect-triggered state updates and clear any one-time secret
     // when changing workspaces or page types.
     void Promise.resolve().then(() => {
+      if (!active) return;
+
       setIssued(null);
       setIssuedClientId(null);
       setCopied(false);
@@ -186,6 +220,11 @@ export function WorkspaceAdminPage({ kind, embedded = false }: Props) {
       setNotice("");
       return load(selectedClientId);
     });
+
+    return () => {
+      active = false;
+      loadRequestId.current += 1;
+    };
   }, [accessLoading, isWorkspaceAdmin, platformAdmin, kind, selectedClientId, load, router]);
 
   async function createMembership(event: React.FormEvent<HTMLFormElement>) {

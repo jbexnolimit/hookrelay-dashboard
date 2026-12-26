@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import {
@@ -121,6 +121,12 @@ export function PlatformAdminPage({ embedded = false }: { embedded?: boolean }) 
   const [clientStatusFilter, setClientStatusFilter] = useState<"all" | "active" | "inactive">("all");
 
   const selectedClient = clients.find((client) => client.id === selectedClientId) ?? null;
+  const currentSelectedClientId = useRef(selectedClientId);
+  useEffect(() => {
+    currentSelectedClientId.current = selectedClientId;
+  }, [selectedClientId]);
+  const detailsRequestId = useRef(0);
+
   const filteredClients = clients.filter((client) => {
     const query = clientSearch.trim().toLowerCase();
     const matchesSearch = !query || [client.name, client.client_no, client.email]
@@ -144,18 +150,27 @@ export function PlatformAdminPage({ embedded = false }: { embedded?: boolean }) 
   }, []);
 
   const loadDetails = useCallback(async () => {
-    if (!selectedClient?.id) {
+    const requestId = ++detailsRequestId.current;
+    const clientId = selectedClient?.id;
+
+    if (!clientId) {
       setMembershipCount(0);
       setCredentialCount(0);
+      setDetailsLoading(false);
       return;
     }
 
     setDetailsLoading(true);
     try {
       const [memberships, credentials] = await Promise.all([
-        api.get<unknown>(`/platform/clients/${selectedClient.id}/memberships/`),
-        api.get<unknown>(`/platform/clients/${selectedClient.id}/credentials/`),
+        api.get<unknown>(`/platform/clients/${clientId}/memberships/`),
+        api.get<unknown>(`/platform/clients/${clientId}/credentials/`),
       ]);
+
+      if (
+        requestId !== detailsRequestId.current ||
+        currentSelectedClientId.current !== clientId
+      ) return;
 
       const activeCount = (data: unknown): number => {
         const records = Array.isArray(data)
@@ -176,9 +191,19 @@ export function PlatformAdminPage({ embedded = false }: { embedded?: boolean }) 
       setMembershipCount(activeCount(memberships.data));
       setCredentialCount(activeCount(credentials.data));
     } catch (cause) {
-      setError(errorMessage(cause));
+      if (
+        requestId === detailsRequestId.current &&
+        currentSelectedClientId.current === clientId
+      ) {
+        setError(errorMessage(cause));
+      }
     } finally {
-      setDetailsLoading(false);
+      if (
+        requestId === detailsRequestId.current &&
+        currentSelectedClientId.current === clientId
+      ) {
+        setDetailsLoading(false);
+      }
     }
   }, [selectedClient]);
 
@@ -203,9 +228,17 @@ export function PlatformAdminPage({ embedded = false }: { embedded?: boolean }) 
   }, [accessLoading, platformAdmin, router, loadClients]);
 
   useEffect(() => {
-    if (!accessLoading && platformAdmin && selectedClient?.id) {
-      void Promise.resolve().then(() => loadDetails());
-    }
+    if (accessLoading || !platformAdmin || !selectedClient?.id) return;
+
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) return loadDetails();
+    });
+
+    return () => {
+      active = false;
+      detailsRequestId.current += 1;
+    };
   }, [accessLoading, platformAdmin, selectedClient?.id, loadDetails]);
 
   async function createClient(event: React.FormEvent<HTMLFormElement>) {

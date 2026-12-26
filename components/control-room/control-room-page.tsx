@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import axios from "axios";
@@ -284,10 +284,12 @@ export function ControlRoomPage() {
   const [error, setError] = useState("");
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
   const [telemetryAgeSeconds, setTelemetryAgeSeconds] = useState<number | null>(null);
+  const healthRequestInFlight = useRef(false);
 
   const loadHealth = useCallback(async () => {
-    if (accessLoading || !platformAdmin) return;
+    if (accessLoading || !platformAdmin || healthRequestInFlight.current) return;
 
+    healthRequestInFlight.current = true;
     setLoading(true);
     setError("");
     try {
@@ -311,6 +313,7 @@ export function ControlRoomPage() {
         router.replace("/");
       }
     } finally {
+      healthRequestInFlight.current = false;
       setLoading(false);
     }
   }, [accessLoading, platformAdmin, router]);

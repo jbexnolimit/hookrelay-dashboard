@@ -167,13 +167,16 @@ export function PlatformHealthPanel() {
   const [error, setError] = useState("");
   const [metricsAgeSeconds, setMetricsAgeSeconds] = useState<number | null>(null);
 
-  const loadHealth = useCallback(async () => {
+  const loadHealth = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError("");
     try {
       const response = await api.get<Health>(
         `/platform/health/?page=${page}&page_size=10`,
+        { signal },
       );
+      if (signal?.aborted) return;
+
       setHealth(response.data);
 
       const metricsAt = response.data.infrastructure.kafka_metrics_at
@@ -185,18 +188,25 @@ export function PlatformHealthPanel() {
           : Math.max(0, (Date.now() - metricsAt) / 1000),
       );
     } catch (cause) {
+      if (signal?.aborted || axios.isCancel(cause)) return;
       setError(messageFor(cause));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, [page]);
 
   useEffect(() => {
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      void loadHealth();
+      void loadHealth(controller.signal);
     }, 0);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [loadHealth]);
 
   const deliveries = health?.all_time.deliveries;
