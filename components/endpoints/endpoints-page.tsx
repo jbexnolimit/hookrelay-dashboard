@@ -142,6 +142,7 @@ export function EndpointsPage() {
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [healthFilter, setHealthFilter] = useState("all");
   const [formOpen, setFormOpen] = useState(false);
   const [editingEndpoint, setEditingEndpoint] =
     useState<WebhookEndpoint | null>(null);
@@ -187,6 +188,14 @@ export function EndpointsPage() {
         (statusFilter === "active" && endpoint.is_active) ||
         (statusFilter === "inactive" && !endpoint.is_active);
 
+      const stats = deliveryCounts.get(endpoint.id);
+      const matchesHealth =
+        !deliveryCountsQuery.isSuccess ||
+        healthFilter === "all" ||
+        (healthFilter === "has_failures" && (stats?.failed ?? 0) > 0) ||
+        (healthFilter === "in_progress" && (stats?.inProgress ?? 0) > 0) ||
+        (healthFilter === "no_deliveries" && (stats?.total ?? 0) === 0);
+
       const matchesSearch =
         !term ||
         endpoint.name.toLowerCase().includes(term) ||
@@ -196,9 +205,9 @@ export function EndpointsPage() {
           type.toLowerCase().includes(term),
         );
 
-      return matchesStatus && matchesSearch;
+      return matchesStatus && matchesHealth && matchesSearch;
     });
-  }, [endpoints, search, statusFilter]);
+  }, [endpoints, search, statusFilter, healthFilter, deliveryCounts, deliveryCountsQuery.isSuccess]);
 
   const createMutation = useMutation({
     mutationFn: createEndpoint,
@@ -464,6 +473,19 @@ export function EndpointsPage() {
                   <option value="all">All statuses</option>
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
+                </select>
+
+                <select
+                  value={healthFilter}
+                  onChange={(event) => setHealthFilter(event.target.value)}
+                  disabled={!deliveryCountsQuery.isSuccess}
+                  aria-label="Filter endpoints by delivery health"
+                  className="h-8 rounded-lg border border-input bg-background px-3 text-sm"
+                >
+                  <option value="all">All delivery health</option>
+                  <option value="has_failures">Has failures</option>
+                  <option value="in_progress">In progress</option>
+                  <option value="no_deliveries">No deliveries</option>
                 </select>
               </div>
             </CardHeader>
