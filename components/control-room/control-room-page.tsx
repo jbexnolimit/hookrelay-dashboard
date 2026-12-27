@@ -28,6 +28,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { api } from "@/lib/api/client";
+import { isHealthSnapshotStale } from "@/lib/control-room-health";
 
 type Health = {
   generated_at: string;
@@ -168,6 +169,7 @@ type OperationalSignal = {
 
 function buildOperationalSignals(
   health: Health,
+  snapshotStale: boolean,
   kafkaMetricsStale: boolean,
   workerStatus: string,
   kafkaStatus: string,
@@ -175,6 +177,16 @@ function buildOperationalSignals(
   const signals: OperationalSignal[] = [];
   const { deliveries, outbox } = health.queue;
   const failedAttempts = health.activity_24h.attempts.failed;
+
+  if (snapshotStale) {
+    signals.push({
+      id: "stale-health-snapshot",
+      severity: "warning",
+      title: "Health snapshot is stale or unverified",
+      detail: `The snapshot timestamp is missing, invalid, or older than 60 seconds. Reported snapshot time: ${dateTime(health.generated_at)}. Refresh health data before relying on its aggregate counts.`,
+      value: "Stale",
+    });
+  }
 
   if (workerStatus !== "healthy") {
     const critical = ["unhealthy", "offline"].includes(workerStatus.toLowerCase());
@@ -411,6 +423,7 @@ export function ControlRoomPage() {
                 {(() => {
                   const signals = buildOperationalSignals(
                     health,
+                    isHealthSnapshotStale(health.generated_at),
                     kafkaMetricsStale,
                     workerStatus,
                     kafkaStatus,
