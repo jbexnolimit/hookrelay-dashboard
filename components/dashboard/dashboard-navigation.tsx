@@ -167,7 +167,7 @@ export function DashboardNavigation() {
       <nav className="space-y-1">
         {visibleNavigation.map((item) => {
           const Icon = item.icon;
-          const active = pathname === item.href;
+          const active = pathname === item.href || (item.href === "/settings" && pathname.startsWith("/settings/"));
 
           return (
             <Link
@@ -270,7 +270,7 @@ export function MobileDashboardDrawer() {
             <nav aria-label="Mobile dashboard navigation" className="space-y-1">
               {visibleNavigation.map((item) => {
                 const Icon = item.icon;
-                const active = pathname === item.href;
+                const active = pathname === item.href || (item.href === "/settings" && pathname.startsWith("/settings/"));
 
                 return (
                   <Link
