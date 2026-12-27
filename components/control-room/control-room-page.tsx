@@ -297,15 +297,24 @@ export function ControlRoomPage() {
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
   const [telemetryAgeSeconds, setTelemetryAgeSeconds] = useState<number | null>(null);
   const healthRequestInFlight = useRef(false);
+  const healthRequestSequence = useRef(0);
+  const healthRequestController = useRef<AbortController | null>(null);
 
   const loadHealth = useCallback(async () => {
     if (accessLoading || !platformAdmin || healthRequestInFlight.current) return;
 
+    const requestId = ++healthRequestSequence.current;
+    const signal = healthRequestController.current?.signal;
     healthRequestInFlight.current = true;
     setLoading(true);
     setError("");
     try {
-      const response = await api.get<Health>("/platform/health/?page=1&page_size=1");
+      const response = await api.get<Health>(
+        "/platform/health/?page=1&page_size=1",
+        { signal },
+      );
+      if (signal?.aborted || requestId !== healthRequestSequence.current) return;
+
       setHealth(response.data);
       setLastCheckedAt(new Date().toISOString());
 
@@ -318,6 +327,8 @@ export function ControlRoomPage() {
           : Math.max(0, Math.floor((Date.now() - metricsAt) / 1000)),
       );
     } catch (cause) {
+      if (signal?.aborted || axios.isCancel(cause) || requestId !== healthRequestSequence.current) return;
+
       setError(healthMessage(cause));
       if (axios.isAxiosError(cause) && cause.response?.status === 401) {
         router.replace("/login");
@@ -325,8 +336,10 @@ export function ControlRoomPage() {
         router.replace("/");
       }
     } finally {
-      healthRequestInFlight.current = false;
-      setLoading(false);
+      if (requestId === healthRequestSequence.current) {
+        healthRequestInFlight.current = false;
+        if (!signal?.aborted) setLoading(false);
+      }
     }
   }, [accessLoading, platformAdmin, router]);
 
@@ -337,11 +350,24 @@ export function ControlRoomPage() {
       return;
     }
 
+    const controller = new AbortController();
+    healthRequestController.current = controller;
     const initial = window.setTimeout(() => void loadHealth(), 0);
     const interval = window.setInterval(() => void loadHealth(), 15_000);
+
     return () => {
       window.clearTimeout(initial);
       window.clearInterval(interval);
+      controller.abort();
+
+      if (healthRequestController.current === controller) {
+        healthRequestController.current = null;
+      }
+
+      // Invalidate this lifecycle so its pending request cannot update state
+      // or interfere with a later request.
+      healthRequestSequence.current += 1;
+      healthRequestInFlight.current = false;
     };
   }, [accessLoading, platformAdmin, router, loadHealth]);
 
